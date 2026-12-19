@@ -1,0 +1,187 @@
+# WinTalk
+
+**Win this conversation.** 实时谈话副驾驶：听懂对方在质疑你 / 问你 → 抓出论证漏洞 → 给出带证据的回答和可直接说出口的话术。
+
+中文定位：**赢下这场谈话**。
+
+## 界面
+
+| 发言流（左）· 谁说了什么 | 应答卡（右）· 建议答案与漏洞 |
+|---|---|
+| ![transcript](docs/assets/shot-01-transcript.png) | ![cards](docs/assets/shot-02-cards.png) |
+
+| 会前准备 · 主题 / 资料 / 知识库 / 热词 |
+|---|
+| ![prep](docs/assets/shot-03-prep.png) |
+
+> 以上截图来自**合成音频演示**（系统 TTS 生成的对话，不含任何真实会议内容、客户名或报价）。
+> 复现方式见 [docs/assets/README.md](docs/assets/README.md)。
+
+---
+
+## 它是什么 / 不是什么
+
+**是**：在你**正在说话**的时候，把对方的话轮实时转写、判定"这句是否需要我回应"，并在右栏给出建议答案与追问话术。
+
+**不是**：
+- **不是会议纪要工具**——纪要只是停止后的副产物，核心是**会中**的那张卡。
+- **不提供任何界面遮蔽或不可见模式**——面板始终是普通可见窗口。
+- **不录屏、不截屏、不读取屏幕内容**——只处理音频（macOS 系统音频 + 麦克风两条轨）。
+
+## 四个典型场景
+
+| 场景 | 它帮你做什么 |
+|---|---|
+| **面试** | 技术题即时给出可照读的答案骨架，并按你的简历约束表述 |
+| **评审 / 答辩** | 抓住评委质疑里"论据不支撑主张"的那一环，给出追问句式 |
+| **竞标 / 谈判** | 对方改口或前后不一致时，给出带时间戳的逐字证据 |
+| **争论 / 对线** | 识别维度错位、因果不成立、举证责任错位，给出反驳话术 |
+
+## 快速开始
+
+**前置条件**
+
+- macOS（依赖 CoreAudio Process Tap 抓系统音频、AVAudioEngine 抓麦克风，**不支持其他平台**）
+- Python 3.11+
+- 麦克风权限（首次运行会弹系统授权）
+- 网络（会中答案默认走云端 DeepSeek）
+
+**1. 安装依赖**
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r prototype/requirements.txt
+```
+
+实测环境是 Python 3.11.14 / macOS（Apple Silicon），版本已钉在 `requirements.txt` 里。
+其中 `modelscope / torch / torchaudio` 只被声纹用到——不需要说话人归属时可以不装，启动加 `--no-voiceprint`。
+
+**2. 准备 ASR 模型**（约 1 GB，不入库）
+
+CLI 的 `--models` 默认值是**当前目录**下的 `./models`，所以下面都在 `prototype/` 里执行：
+
+```bash
+cd prototype && mkdir -p models
+curl -L -o models/silero_vad_v5.onnx \
+  https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad_v5.onnx
+curl -L -o models/asr.tar.bz2 \
+  https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-paraformer-bilingual-zh-en.tar.bz2
+tar -xjf models/asr.tar.bz2 -C models && rm models/asr.tar.bz2
+```
+
+两条直链来自 k2-fsa/sherpa-onnx 的 `asr-models` release，已验证返回 200（VAD 2.3 MB、ASR 1047 MB）。
+解压后目录结构应为 `models/sherpa-onnx-streaming-paraformer-bilingual-zh-en/{tokens.txt,encoder.int8.onnx,decoder.int8.onnx}`。
+
+说话人模型（CAM++）不用手动下：`modelscope` 首次运行时自动拉取，缓存在 `~/.wintalk/models/cache`。
+
+**3. 配置 API key**
+
+`--keys` 默认读**当前目录**的 `keys.env`（已在 `.gitignore` 中，绝不提交）：
+
+```bash
+# prototype/keys.env
+WIN_TALK_API_KEY=你的 DeepSeek API key
+```
+
+读取优先级：`keys.env` 里的 `WIN_TALK_API_KEY` → 旧变量名 `KEY_DS`（向后兼容）→ 同名环境变量。
+也可以直接 `export WIN_TALK_API_KEY=...`。加 `--no-llm` 则只跑转写与说话人归属，不出应答卡。
+
+**4. 编译采集助手并启动**
+
+```bash
+# 仍在 prototype/ 目录下
+swiftc -O swift/capture.swift -o swift/capture
+python -m wintalk.cli --source capture --port 8765
+# 浏览器打开 http://127.0.0.1:8765/
+```
+
+回放本地音频（不占用麦克风，便于调试）：
+
+```bash
+python -m wintalk.cli --source replay --file /path/to/your.wav --speed 10
+```
+
+## 工作原理
+
+```
+系统音频 + 麦克风（Swift 采集助手 → NDJSON）
+      ↓
+VAD 切分 → 流式 ASR（本地 paraformer 中英双语）
+      ↓
+术语纠错（把被切碎的专有名词改回来）
+      ↓
+说话人归属（声纹 + 三态判定 / 单麦模式在线聚类）
+      ↓
+是否需要我回应（A/B 档门控 + T1a/T1b/T2/T3 分层）
+      ↓
+来源与证据（S1 本场对话 / S2 预热资料 / S3 通识；E1–E5 证据等级）
+      ↓
+应答卡（建议答案 + 漏洞 + 话术，事实与策略分离标注）
+      ↓
+会后纪要 + 漏报自查清单
+```
+
+## 关键设计
+
+**1. A/B 档门控**：显式指向你才主动弹卡（A 档）；隐式或面向集体的只在侧栏标记（B 档）。误触发有预算上限。
+
+**2. 答案分层，且"空输出合法"**：`T1a` 有确定答案（含算术一致性）、`T1b` 需要立场、`T2` 开放问题、`T3` 不需要你回应。判为 T3 时**整卡不出**——不输出也是一种正确输出。
+
+**3. 证据等级 E1–E5，反驳必须带逐字证据**：E1 对方自我矛盾 / E2 与我方资料冲突 / E3 与你说过的话冲突 / E4 与外部事实冲突 / E5 论证结构缺陷。任何"对方说错了"的输出都必须附**原文片段 + 说话人 + 时间戳**，否则只允许提问式措辞。
+
+**4. 立场化边界：策略话术强制留痕**：事实性内容要求出处；策略性、推测性内容（怎么让步、怎么反问）一律用 `[方括号]` 包裹，与事实同框可见。
+
+**5. 双轨 vs 单麦两种采集模式**：对方声音经过本机时用双轨（轨即身份，最准）；不经过本机（如手机外放）时切单麦，靠声纹剔出你自己、剩余片段在线聚类成"对方 A/B/C"。
+
+## 隐私与数据
+
+- **音频不出本机**：没有任何音频上传路径，代码里唯一的网络请求是 `llm.py` 发送**文本**给答案模型。
+- **默认只保留最近一次会议录音**（双轨 WAV + 转写 + 卡片元数据），用于事后定位问题；新一场会议开始时替换旧的。
+- **完全不留录音**：加 `--no-record` 启动，全程不落盘任何音频文件（已验证：该模式下数据目录里 0 个文件）。
+- 声纹档案、术语表、会前资料索引、已命名说话人全部存 `~/.wintalk/`，不上传、不入库。
+- **文本会上云**：会中对话转写与你的资料片段会作为 prompt 发给答案模型（默认 DeepSeek）。如不接受，用 `--no-llm` 关闭应答卡。
+- 本仓库不含任何真实录音、转写或人名。
+
+## 现状与已知限制
+
+- **v0.3 原型，不是产品**：无安装包、无签名、无自动更新。
+- **仅 macOS**：采集层依赖 CoreAudio / AVAudioEngine。
+- **必须有网**：断网时应答卡不可用（转写与归属仍在本地）。
+- **单麦模式依赖声纹**：实测约 **20% 的对方提问会被漏掉**，卡片会标注「归属=声纹判定」。
+- **ASR 侧热词偏置未接入**：当前流式模型不支持上下文偏置，改用"术语表本地纠错 + 把术语注入答案模型"替代。
+- **无本地答案模型兜底**：本地大模型路线已实测可行但未接入。
+- **知识库检索是关键词打分**，不是向量检索。
+
+## 参与
+
+```bash
+git clone https://github.com/waterwater123/wintalk.git
+cd wintalk/prototype && python -m wintalk.cli --source replay --file <你的音频>
+```
+
+欢迎直接开 issue 或 PR。可上手的方向：
+
+1. **Windows / Linux 采集层**（对应 WASAPI loopback / PulseAudio monitor），接口已按 NDJSON 事件解耦
+2. **ASR 侧热词接入**（换成支持上下文偏置的模型，或做解码期约束）
+3. **场景预设**（面试 / 评审 / 谈判各一套提示词与阈值）
+4. **英文界面与英文 ASR 路径**
+5. **评测集与指标**：把"覆盖率 / 首字延迟 / 归属准确率"做成可复现的 eval
+6. **单元测试**：归属三态、聚类合并、应答卡解析
+7. **本地答案模型兜底**（离线场景）
+8. **知识库检索升级**（向量检索或混合召回）
+9. **文档与演示素材**（demo GIF、架构图）
+
+## 许可
+
+MIT，见 [LICENSE](LICENSE)。版权主体：**waterwater123**。
+商用或双重授权需求请开 [Issue](https://github.com/waterwater123/wintalk/issues/new)。
+
+## 致谢与参考
+
+- Meeting-Me（MIT 开源会议助手）— 采集 / AEC 层的思路参考；本项目代码独立，未复制其实现
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) — 本地流式 ASR 与 VAD
+- [3D-Speaker / CAM++](https://github.com/alibaba-damo-academy/3D-Speaker) — 说话人嵌入模型
+- [Silero VAD](https://github.com/snakers4/silero-vad) — 语音活动检测
+- AVeriTeC / TrustNLP 2026 — 自动事实核查的能力上限参考（见 `docs/adr/0004`）
+
+设计决策见 [docs/adr/](docs/adr/)，术语见 [GLOSSARY.md](GLOSSARY.md)，实测见 [docs/benchmarks/](docs/benchmarks/)。

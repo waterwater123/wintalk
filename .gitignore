@@ -1,0 +1,30 @@
+# 凭据：绝不入库
+keys.env
+*.key
+.env
+
+# 任何音频 / 视频 / 模型权重 / 运行产物都不入库
+*.wav
+*.m4a
+*.mp3
+*.aac
+*.flac
+*.mp4
+*.mov
+*.onnx
+*.pt
+*.bin
+*.npy
+*.npz
+models/
+data/
+prototype/out/
+out/
+
+# 构建产物与脏文件
+.tmpbuild/
+__pycache__/
+*.pyc
+.DS_Store
+.venv/
+prototype/swift/capture

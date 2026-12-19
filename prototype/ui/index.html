@@ -1,0 +1,922 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WinTalk · 会议应答助手</title>
+<style>
+  :root{
+    --bg:#0f1216; --panel:#161b22; --line:#26303b; --fg:#e6edf3; --dim:#8b98a5;
+    --mine:#3b82f6; --other:#f59e0b; --card:#1c2430; --ok:#22c55e; --warn:#f97316; --err:#ef4444;
+    --right-w: 50%;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  header{height:52px;display:flex;align-items:center;gap:14px;padding:0 18px;
+    border-bottom:1px solid var(--line);background:var(--panel);flex:none}
+  header h1{font-size:15px;margin:0;font-weight:600;letter-spacing:.3px}
+  .pill{font-size:12px;padding:2px 9px;border-radius:99px;border:1px solid var(--line);color:var(--dim)}
+  #status{display:inline-flex;align-items:center;gap:6px}
+  #status .dot{width:8px;height:8px;border-radius:50%;background:var(--dim)}
+  #status.running .dot{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  #status.error .dot{background:var(--err);box-shadow:0 0 8px var(--err)}
+  #clock{font-variant-numeric:tabular-nums;color:var(--dim);font-size:13px}
+  .spacer{flex:1}
+  button{background:#243040;color:var(--fg);border:1px solid var(--line);border-radius:8px;
+    padding:5px 12px;font-size:13px;cursor:pointer}
+  button:hover{background:#2c3a4d} button:disabled{opacity:.4;cursor:default}
+  main{display:flex;height:calc(100% - 52px);position:relative}
+  .col{min-width:0;display:flex;flex-direction:column}
+  .col.left{flex:1 1 auto;border-right:1px solid var(--line)}
+  .col.right{flex:0 0 var(--right-w)}
+  .splitter{flex:0 0 7px;cursor:col-resize;background:transparent;position:relative;z-index:3}
+  .splitter::after{content:"";position:absolute;left:3px;top:0;bottom:0;width:1px;background:transparent;transition:background .15s}
+  .splitter:hover::after,body.dragging .splitter::after{background:var(--mine)}
+  body.dragging{cursor:col-resize;user-select:none}
+  body.dragging .col{pointer-events:none}
+  body.collapsed .col.right{flex-basis:44px}
+  body.collapsed #rightList,body.collapsed .colhead .rtitle{display:none}
+  body.collapsed .col.right .colhead{justify-content:center;padding:10px 4px}
+  .colhead{padding:10px 16px;font-size:12px;color:var(--dim);border-bottom:1px solid var(--line);
+    display:flex;justify-content:space-between;align-items:center;gap:8px;flex:none}
+  .list{flex:1;overflow-y:auto;padding:10px 14px}
+  .utt{display:flex;gap:8px;padding:6px 4px;border-radius:8px}
+  .utt .t{color:var(--dim);font-size:11px;min-width:42px;padding-top:3px;font-variant-numeric:tabular-nums}
+  .who{font-size:11px;padding:1px 6px;border-radius:6px;height:fit-content;margin-top:1px;white-space:nowrap}
+  .who.sys{background:rgba(245,158,11,.16);color:#fbbf24;border:1px solid rgba(245,158,11,.35)}
+  .who.mic{background:rgba(59,130,246,.16);color:#93c5fd;border:1px solid rgba(59,130,246,.35)}
+  .who.env{background:rgba(148,163,184,.16);color:#cbd5e1;border:1px solid rgba(148,163,184,.4);font-style:italic}
+  .who.unsure{background:rgba(168,85,247,.18);color:#d8b4fe;border:1px solid rgba(168,85,247,.4)}
+  .who.sus{background:rgba(148,163,184,.16);color:#cbd5e1;border:1px dashed rgba(148,163,184,.55)}
+  .who.sys{cursor:default}
+  .who.mic{cursor:pointer}
+  .who.mic:hover{filter:brightness(1.3)}
+  .card.flash{animation:flash .8s ease}
+  @keyframes flash{from{box-shadow:0 0 0 2px var(--mine)}to{box-shadow:0 0 0 0 transparent}}
+  #selbtn{position:fixed;display:none;z-index:26;background:#2c3a4d;border:1px solid var(--mine);
+    color:#fff;border-radius:7px;padding:4px 10px;font-size:12px;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+  #fixpop{position:fixed;display:none;z-index:27;background:#1c2430;border:1px solid var(--line);
+    border-radius:9px;padding:10px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+  #fixpop button{margin-right:6px;font-size:12px;padding:3px 9px}
+  #rg textarea,#pp textarea{display:block;width:100%;background:#182029;border:1px solid var(--line);
+    border-radius:7px;color:var(--fg);padding:8px 10px;font-size:13px;line-height:1.65;
+    font-family:inherit;resize:vertical;min-height:72px;box-sizing:border-box}
+  #pp textarea:focus{outline:none;border-color:var(--mine)}
+  #pp .prt{margin:0 0 6px;line-height:1.4}
+  #pp .sect{margin:0 0 14px}
+  .txt{flex:1;white-space:pre-wrap;word-break:break-word}
+  .utt.hl{background:rgba(59,130,246,.14)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 2px;cursor:pointer}
+  .card:hover{border-color:#3b82f6}
+  .card .chead{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+  .badge{font-size:11px;padding:1px 7px;border-radius:6px;font-weight:600}
+  .T1a{background:rgba(34,197,94,.18);color:#4ade80}
+  .T1b{background:rgba(249,115,22,.18);color:#fb923c}
+  .T2{background:rgba(139,152,165,.18);color:#c3ccd6}
+  .card .meta{margin-left:auto;color:var(--dim);font-size:11px}
+  .card .q{font-weight:600;margin-bottom:6px}
+  .row{display:flex;gap:6px;font-size:13px}
+  .row .k{color:var(--dim);white-space:nowrap;min-width:52px}
+  .row .v{flex:1}
+  .flaw{color:#fca5a5}
+  .src{font-size:11px;color:#7dd3fc;margin-top:4px}
+  .verify{font-size:11px;color:#fbbf24;margin-top:4px}
+  .empty{color:var(--dim);text-align:center;padding:40px 10px;font-size:13px}
+  #alerts{position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:9;width:min(680px,92vw)}
+  .alert{border-radius:9px;padding:9px 13px;margin-bottom:7px;font-size:13px;border:1px solid}
+  .alert.error{background:rgba(239,68,68,.14);border-color:rgba(239,68,68,.5);color:#fecaca}
+  .alert.warn{background:rgba(249,115,22,.12);border-color:rgba(249,115,22,.45);color:#fed7aa}
+  .alert.info{background:rgba(59,130,246,.12);border-color:rgba(59,130,246,.4);color:#bfdbfe}
+  .drawer{position:fixed;right:0;top:52px;bottom:0;width:min(520px,92vw);background:#111821;
+    border-left:1px solid var(--line);padding:16px 18px;overflow:auto;display:none;z-index:8}
+  .drawer h3{margin:0 0 10px;font-size:13px;color:var(--dim);font-weight:500}
+  .drawer h4{margin:16px 0 6px;font-size:12px;color:var(--dim);font-weight:500}
+  .drawer ul{margin:0 0 4px 18px;padding:0} .drawer li{margin:3px 0}
+  .drawer table{width:100%;border-collapse:collapse;font-size:12px}
+  .drawer td,.drawer th{padding:3px 6px;border-bottom:1px solid var(--line);text-align:left}
+  .drawer .close{position:absolute;top:8px;right:10px}
+  .pf{position:fixed;left:50%;transform:translateX(-50%);top:70px;width:min(680px,94vw);
+    background:#111821;border:1px solid var(--line);border-radius:12px;padding:18px 20px;z-index:20;display:none}
+  .pf h3{margin:0 0 4px;font-size:14px}
+  .pf .sub{color:var(--dim);font-size:12px;margin-bottom:14px}
+  .meter{margin:9px 0}
+  .meter .lab{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-bottom:4px}
+  .bar{height:9px;background:#1c2430;border-radius:5px;overflow:hidden}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#22c55e,#f59e0b 78%,#ef4444);transition:width .08s}
+  .pf .row2{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+  .pf .hint{color:var(--dim);font-size:12px;margin-top:12px;line-height:1.7}
+  .pf .ok{color:#4ade80;font-size:12px;margin-top:8px}
+  .pr{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:#c3ccd6;line-height:1.75}
+  .pr .prt{color:var(--dim);font-size:12px;margin-bottom:4px}
+  .plist{margin:6px 0 4px;display:flex;flex-direction:column;gap:5px}
+  .plist div{background:#182029;border:1px solid var(--line);border-radius:7px;padding:6px 10px;cursor:pointer}
+  .plist div:hover{border-color:var(--mine)}
+  .plist div.sel{border-color:var(--ok);background:rgba(34,197,94,.1)}
+  .plist div .pk{color:var(--dim);font-size:11px;margin-right:6px}
+  .prow{display:flex;gap:6px;margin-top:8px}
+  .prow input{flex:1;background:#182029;border:1px solid var(--line);border-radius:7px;color:var(--fg);padding:6px 10px;font-size:12.5px}
+  .prow input:focus{outline:none;border-color:var(--mine)}
+  kbd{background:#243040;border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:11px}
+  button.busy{opacity:.55;cursor:progress}
+  button.ok{background:rgba(34,197,94,.2);border-color:rgba(34,197,94,.5)}
+  button.bad{background:rgba(239,68,68,.2);border-color:rgba(239,68,68,.5)}
+  #toast{position:fixed;left:50%;transform:translateX(-50%);top:62px;z-index:30;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
+  .toast{background:#1c2430;border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-size:13px;
+    box-shadow:0 6px 22px rgba(0,0,0,.45);animation:tin .18s ease}
+  .toast.ok{border-color:rgba(34,197,94,.55);color:#bbf7d0}
+  .toast.bad{border-color:rgba(239,68,68,.55);color:#fecaca}
+  @keyframes tin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>WinTalk</h1>
+  <span class="pill" title="音频只在本机保存最近一次会议，用于分析问题">本地运行 · 只留最近一次录音</span>
+  <span class="pill" id="vppill">声纹：未选</span>
+  <span class="pill" id="modepill" title="双轨=声音在这台 Mac 上；单麦=声音不在 Mac 上（如手机外放）">双轨</span>
+  <span id="status"><span class="dot"></span><span id="statustext">连接中…</span></span>
+  <span id="clock">00:00</span>
+  <span class="spacer"></span>
+  <button id="pfbtn" title="启动前测试声音：看两轨电平、录我的声音">测试声音</button>
+  <button id="termsbtn" title="术语表（热词）：ASR 切碎的术语自动改回">术语表</button>
+  <button id="prepbtn" title="会前准备：主题 / 背景材料 / Obsidian / 热词">会前准备</button>
+  <button id="foldbtn" title="折叠右栏（快捷键 ⌘⌥H）">折叠右栏</button>
+  <button id="panelbtn">会话面板</button>
+  <button id="startbtn" style="display:none">开始会议</button>
+  <button id="stopbtn">停止</button>
+</header>
+<div id="toast"></div>
+<div id="alerts"></div>
+<main>
+  <section class="col left">
+    <div class="colhead"><span>发言流 · 谁说了什么</span><span id="cnt-left">0 条</span></div>
+    <div class="list" id="left"><div class="empty">等待语音…</div></div>
+  </section>
+  <div class="splitter" id="splitter" title="拖动调整左右宽度；双击恢复 50/50"></div>
+  <section class="col right">
+    <div class="colhead"><span class="rtitle">应答卡 · 建议答案 / 漏洞 + 话术</span><span id="cnt-right">0 张</span></div>
+    <div class="list" id="right"><div class="empty">等待问题…</div></div>
+  </section>
+</main>
+<div class="pf" id="pf">
+  <h3>启动前 · 声音自检</h3>
+  <div class="sub">先确认两轨各收到什么：<b>系统音频轨 = 对方</b>，<b>麦克风轨 = 你</b>（若外放或环境有声音，会串进麦克风轨）。</div>
+  <div class="meter"><div class="lab"><span>系统音频（对方）</span><span id="db-sys">-99 dB</span></div><div class="bar"><i id="bar-sys"></i></div></div>
+  <div class="meter"><div class="lab"><span>麦克风（我）</span><span id="db-mic">-99 dB</span></div><div class="bar"><i id="bar-mic"></i></div></div>
+  <div class="row2">
+    <button id="pfstart">开始自检</button>
+    <button id="pfstop">结束自检</button>
+    <button id="enrollbtn">录我的声音（30 秒）</button>
+    <button id="pfgo">开始会议</button>
+    <button id="pfclose">关闭</button>
+  </div>
+  <div class="pr">
+    <div class="prt">会议的声音在哪里？（决定归属怎么判）</div>
+    <div class="row2" style="margin:4px 0 6px">
+      <button id="modeDual">双轨 · 声音在这台 Mac 上</button>
+      <button id="modeSingle">单麦 · 声音不在 Mac 上（手机外放等）</button>
+    </div>
+    <div style="color:var(--dim);font-size:12px;line-height:1.7">
+      <b>双轨</b>：系统音轨=对方（轨即身份，最准），麦克风轨只判"是不是我"。<br>
+      <b>单麦</b>：只有麦克风，里面混着你 + 对方 + 环境音。系统先用<b>你的声纹</b>把你剔出去，
+      剩下的按声纹差别聚成 <b>对方 A / B / C</b> 并出卡；攒够后会建议你给某个声音命名（不需要提前录别人的声纹）。
+      归属由声纹判定，<b>可能出错</b>，卡片上会标出来。
+    </div>
+  </div>
+  <div class="pr">
+    <div class="prt">已命名的声音（本机保存，最多 10 个）</div>
+    <div id="voicelist" class="plist"></div>
+  </div>
+  <div class="pr">
+    <div class="prt">「录我的声音」是做什么的？</div>
+    <div>录下 <b>你自己</b> 的 15 秒声音，做成一个「声纹模板」。之后麦克风轨里进来的每一句，
+      都会和这个模板比对：<span style="color:#4ade80">像你 → 标「我」</span>，
+      <span style="color:#cbd5e1">不像你 → 标「环境声」并排除出纪要</span>。
+      这解决的是「扬声器外放或环境有声音时，麦克风把别人的话当成我说的」。</div>
+    <div class="prt" style="margin-top:10px">读哪几句？（连着读 4–6 句，<b>用你平时说话的语气</b>，别念稿）</div>
+    <div id="promptlist" class="plist"></div>
+    <div class="prow">
+      <input id="myprompt" placeholder="也可以自己加一句你常说的话…">
+      <button id="addprompt">加入</button>
+    </div>
+  </div>
+  <div class="pr">
+    <div class="prt">我的声纹档案（最多 3 个 · 固定存盘）</div>
+    <div id="vplist" class="plist"></div>
+    <div class="prow">
+      <input id="vpname" placeholder="新档案名，如 会议室麦克风">
+      <button id="vpnew">新建并录音</button>
+      <button id="vpappend">追加录音</button>
+    </div>
+    <div style="color:var(--dim);font-size:12px;margin-top:6px">
+      开会前<b>选一个档案</b>当模板；换设备/换场地就新建一个（最多 3 个）。
+      「追加录音」往当前档案里加，不必重录。
+    </div>
+  </div>
+  <div class="ok" id="pfok"></div>
+  <div class="hint">
+    · <b>录声纹请在安静环境、戴耳机</b>：录进去的背景音/别人的声音会污染模板。
+      录完系统会自动做<b>一致性自检</b>（只保留彼此像的片段），若提示"不一致"请重录。<br>
+    · <b>麦克风轨出现不是你说过的话</b> → 那是扬声器外放或环境音。<b>戴耳机</b>可解决；
+      也可以录一段「我的声音」做声纹模板，之后不匹配的声音会自动标成「环境声」并被过滤。<br>
+    · 系统音频轨没声音 → 对方不在你的电脑上出声（会议没共享音频），检查会议软件设置。
+  </div>
+</div>
+<div class="pf" id="pp">
+  <h3>会前准备</h3>
+  <div class="sub">开会前把背景交给助手：<b>主题</b>定立场，<b>材料 / Obsidian</b>给事实（会标来源），
+    <b>热词</b>提高识别率。全部只在本机。</div>
+  <div class="sect">
+    <div class="prt">会议主题 / 目标</div>
+    <textarea id="pptopic" rows="3" placeholder="例：今天要把把 A 方案那版签下来；不能被压到四周交付"></textarea>
+  </div>
+  <div class="sect">
+    <div class="prt">背景材料（粘贴 或 上传 .md/.txt/.csv/.json）</div>
+    <textarea id="ppnotes" rows="4" placeholder="粘贴简历 / 报价 / 合同条款 / 项目背景…"></textarea>
+    <div class="prow">
+      <input type="file" id="ppfile" multiple accept=".md,.txt,.csv,.json,.yaml,.yml">
+      <button id="ppadd">加为材料</button>
+    </div>
+    <div id="ppdocs" class="plist"></div>
+  </div>
+  <div class="sect">
+    <div class="prt">Obsidian 知识库（可选 · 本机索引 · 不联网）</div>
+    <div class="prow">
+      <input id="ppvault" placeholder="/path/to/your/ObsidianVault">
+      <button id="ppvindex">索引</button>
+    </div>
+    <div id="ppvstat" style="color:var(--dim);font-size:12px"></div>
+  </div>
+  <div class="sect">
+    <div class="prt">热词（会前补充）</div>
+    <div class="prow">
+      <input id="ppterm" placeholder="术语，如 项目名 / 人名">
+      <button id="pptermadd">加入</button>
+    </div>
+    <div id="ppterms" class="plist" style="max-height:170px;overflow:auto"></div>
+  </div>
+  <div class="row2"><button id="ppsave">保存</button><button id="ppclose">关闭</button></div>
+  <div class="ok" id="ppok"></div>
+</div>
+<div class="pf" id="tf">
+  <h3>术语表（热词）</h3>
+  <div class="sub">ASR 把术语切碎时自动改回（如 "c ms" → CMS、"batti" → batch），同时注入答案模型，
+    让它先还原术语再作答。<br>写法：直接写术语（<b>CMS</b>）；或写「误写=正确写法」（<b>dnq=G1</b>）。</div>
+  <div class="prow">
+    <input id="terminput" placeholder="输入术语，如 CMS / G1 / dnq=G1">
+    <button id="termadd">加入</button>
+  </div>
+  <div id="termlist" class="plist" style="max-height:260px;overflow:auto"></div>
+  <div class="row2"><button id="termclose">关闭</button></div>
+  <div class="ok" id="termok"></div>
+</div>
+<div class="pf" id="rg">
+  <h3>重新回答</h3>
+  <div class="sub">针对你<b>选中的内容</b>重新生成一张应答卡（可补一句要求）</div>
+  <textarea id="rgtext" rows="3"></textarea>
+  <div class="prow">
+    <input id="rgnote" placeholder="补充要求（可选），例如：更简短 / 结合我的简历">
+    <button id="rggo">重新回答</button>
+    <button id="rgcancel">取消</button>
+  </div>
+  <div class="ok" id="rgok"></div>
+</div>
+<button id="selbtn">↻ 重新回答</button>
+<div class="pf" id="vns">
+  <h3>给这个声音起个名字</h3>
+  <div class="sub" id="vnsinfo"></div>
+  <div class="prow"><input id="vnsname" placeholder="如 王工 / 客户 / 面试官"><button id="vnsok">命名</button><button id="vnscancel">以后再说</button></div>
+  <div style="color:var(--dim);font-size:12px;margin-top:8px">命名只影响左栏标签和纪要；不命名也能出卡（叫 对方 A/B/C）。</div>
+</div>
+<div class="drawer" id="drawer">
+  <button class="close" id="drawerclose">关闭</button>
+  <div id="drawerbody"></div>
+</div>
+<script>
+const left=document.getElementById('left'), right=document.getElementById('right');
+const statusEl=document.getElementById('status'), statusText=document.getElementById('statustext');
+const clock=document.getElementById('clock'), alertsBox=document.getElementById('alerts');
+const drawer=document.getElementById('drawer'), drawerBody=document.getElementById('drawerbody');
+let nLeft=0,nRight=0,t0=Date.now(),timer=null,cardIndex={};
+function fmt(s){const m=Math.floor(s/60),ss=Math.floor(s%60);return String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0');}
+function startClock(){if(timer)clearInterval(timer);timer=setInterval(()=>{clock.textContent=fmt((Date.now()-t0)/1000);},500);}
+function esc(s){const d=document.createElement('div');d.textContent=s==null?'':s;return d.innerHTML;}
+
+function whoClass(ev){
+  if(ev.conf==='unsure') return 'unsure';
+  if(ev.speaker && ev.speaker.indexOf('对方')===0) return 'sys';   // 已确认的说话人：橙色
+  if(ev.speaker==='疑似对方') return 'sus';
+  if(ev.conf==='other') return 'env';
+  return ev.track;
+}
+function addUtterance(ev){
+  if(nLeft===0) left.innerHTML='';
+  const div=document.createElement('div');div.className='utt';div.id='u'+ev.id;
+  const label = (ev.track==='mic' && ev.conf==='other') ? '疑似对方' : ev.speaker;
+  div.innerHTML=`<span class="t">${fmt(ev.t0||0)}</span><span class="who ${whoClass(ev)}">${esc(label)}</span><span class="txt"></span>`;
+  div.querySelector('.txt').textContent=ev.text;
+  const badge=div.querySelector('.who');
+  if(ev.track==='mic'){
+    badge.title=(ev.speaker==='疑似对方')?'点一下：这是我 / 不是我 / 是对方问的（出卡）':'点一下纠正归属';
+    badge.onclick=(e)=>{e.stopPropagation();askFix(ev.id,badge);};
+  } else {
+    const tx=div.querySelector('.txt');
+    tx.title='点一下改这句话（转写错了就改）';
+    tx.onclick=()=>askEditText(ev.id,tx.textContent,tx);
+  }
+  left.appendChild(div);nLeft++;document.getElementById('cnt-left').textContent=nLeft+' 条';
+  left.scrollTop=left.scrollHeight;
+}
+// 手动改对方那句话 → 重新出卡
+function askEditText(uid,cur,el){
+  const pop=document.getElementById('fixpop');
+  pop.innerHTML='<div style="font-size:12px;color:var(--dim);margin-bottom:6px">改这句话（改完会重新出卡）</div>'
+    +'<textarea id="fxtext" rows="3" style="width:250px;background:#182029;border:1px solid var(--line);'
+    +'border-radius:7px;color:var(--fg);padding:6px;font-size:13px"></textarea>'
+    +'<div style="margin-top:6px"><button data-v="1">保存并重出卡</button><button data-v="">取消</button></div>';
+  pop.style.display='block';
+  const r=el.getBoundingClientRect();
+  pop.style.left=Math.max(8,Math.min(window.innerWidth-280,r.left))+'px';
+  pop.style.top=Math.min(window.innerHeight-160,r.bottom+6)+'px';
+  const ta=pop.querySelector('#fxtext'); ta.value=cur||'';
+  pop.onclick=(ev)=>{
+    const v=ev.target.getAttribute('data-v');
+    if(v===null||v===undefined) return;
+    if(v!==''){
+      const txt=ta.value.trim();
+      if(txt) post2('/utterance/text',{id:uid,text:txt}).then(()=>toast('已更正并重新出卡'));
+    }
+    pop.style.display='none';
+  };
+}
+// 人工纠正归属：点麦克风轨的说话人标签
+function askFix(uid,el){
+  const r=el.getBoundingClientRect();
+  const pop=document.getElementById('fixpop');
+  pop.innerHTML='<div style="font-size:12px;color:var(--dim);margin-bottom:6px">这句是谁说的？</div>'
+    +'<button data-v="1">这是我</button>'
+    +'<button data-v="0">不是我（环境声）</button>'
+    +'<button data-v="2">是对方问的 → 出卡</button>'
+    +'<button data-v="">取消</button>';
+  pop.style.display='block';
+  pop.style.left=Math.max(8,Math.min(window.innerWidth-190,r.left))+'px';
+  pop.style.top=Math.min(window.innerHeight-90,r.bottom+6)+'px';
+  pop.onclick=(ev)=>{
+    const v=ev.target.getAttribute('data-v');
+    if(v===null||v===undefined) return;
+    if(v!==''){
+      if(v==='2'){
+        post2('/utterance/card',{id:uid}).then(()=>toast('已按这句出卡'));
+      }else{
+        post2('/utterance/fix',{id:uid,is_me:(v==='1')})
+          .then(()=>toast(v==='1'?'已标为「我」':'已标为「环境声」'));
+      }
+    }
+    pop.style.display='none';
+  };
+}
+const cardEls={};
+function renderCard(div,ev){
+  const tier=(ev.tier||'T2').replace(/[^A-Za-z0-9]/g,'');
+  const mine=div.querySelector('.mine');
+  const mineText=mine?mine.textContent:'';
+  let h=`<div class="chead"><span class="badge ${tier}">${esc(ev.tier)}</span>
+    <span style="color:var(--dim);font-size:12px">#${ev.id}</span>`;
+  if(ev.merged) h+=`<span class="badge" style="background:rgba(59,130,246,.2);color:#93c5fd">已合并</span>`;
+  if(ev.regenerated) h+=`<span class="badge" style="background:rgba(236,72,153,.18);color:#f9a8d4">重答</span>`;
+  h+=`<span class="meta">首字 ${Math.round(ev.ttfc_ms||0)}ms · 共 ${Math.round(ev.total_ms||0)}ms</span></div><div class="q"></div>`;
+  if(ev.a) h+=`<div class="row"><span class="k">建议答案</span><span class="v a"></span></div>`;
+  if(ev.flaw) h+=`<div class="row"><span class="k">漏洞</span><span class="v flaw"></span></div>`;
+  if(ev.script) h+=`<div class="row"><span class="k">话术</span><span class="v script"></span></div>`;
+  if(ev.sources&&ev.sources.length) h+=`<div class="src">来源：${esc(ev.sources.join('、'))}</div>`;
+  if(ev.needs_verify) h+=`<div class="verify">含未查证的事实，已标注「待核实」</div>`;
+  if(ev.regenerated&&ev.from_text) h+=`<div class="src">针对：${esc(ev.from_text.slice(0,60))}</div>`;
+  if(ev.corrected) h+=`<div class="src" style="color:#f9a8d4">已按你的口头更正重答</div>`;
+  if(ev.inferred) h+=`<div class="src" style="color:#c4b5fd">结合你的回答推断出的问题（直接说原话更准）</div>`;
+  if(ev.owner_src) h+=`<div class="src" style="color:#fbbf24">提问人：${esc(ev.owner)}（${esc(ev.owner_src)}，可能误判）</div>`;
+  div.innerHTML=h;
+  div.querySelector('.q').textContent=ev.q||'';
+  if(ev.a) div.querySelector('.a').textContent=ev.a;
+  if(ev.flaw) div.querySelector('.flaw').textContent=ev.flaw;
+  if(ev.script) div.querySelector('.script').textContent=ev.script;
+  if(mineText){const d=document.createElement('div');d.className='src mine';
+    d.style.color='#93c5fd';d.textContent=mineText;div.appendChild(d);}
+}
+function bindCard(div,ev){
+  div.onclick=()=>{
+    if(ev.for){
+      const u=document.getElementById('u'+ev.for);
+      if(u){u.scrollIntoView({behavior:'smooth',block:'center'});
+        document.querySelectorAll('.utt.hl').forEach(x=>x.classList.remove('hl'));u.classList.add('hl');}
+    }
+    fetch('/click',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({card_id:ev.id})});
+    cardIndex[ev.id]=(cardIndex[ev.id]||0)+1;
+  };
+}
+function addCard(ev){
+  if(nRight===0) right.innerHTML='';
+  const div=document.createElement('div');div.className='card';div.id='c'+ev.id;
+  renderCard(div,ev);bindCard(div,ev);
+  cardEls[ev.id]=div;
+  right.appendChild(div);nRight++;document.getElementById('cnt-right').textContent=nRight+' 张';
+  right.scrollTop=right.scrollHeight;
+}
+function updateCard(ev){
+  const div=cardEls[ev.id];
+  if(!div){addCard(ev);return;}
+  renderCard(div,ev);bindCard(div,ev);
+  div.classList.add('flash');setTimeout(()=>div.classList.remove('flash'),900);
+}
+function showAlert(ev){
+  const d=document.createElement('div');d.className='alert '+ev.level;
+  d.textContent=ev.text;
+  if(ev.action&&ev.action.kind==='mode'){
+    const b=document.createElement('button');
+    b.textContent=ev.action.label||'切换模式';
+    b.style.marginTop='6px';b.style.display='block';
+    b.onclick=()=>{post2('/mode',{mode:ev.action.value});d.remove();};
+    d.appendChild(b);
+    setTimeout(()=>{if(d.parentNode)d.remove();},45000);
+  } else if(ev.level==='error') setTimeout(()=>d.remove(),15000);
+  alertsBox.appendChild(d);
+}
+// ---- 轻提示：任何按钮点击都有反馈 ----
+function toast(msg,kind){
+  const box=document.getElementById('toast');
+  const d=document.createElement('div');
+  d.className='toast'+(kind?' '+kind:''); d.textContent=msg;
+  box.appendChild(d);
+  setTimeout(()=>d.remove(), kind==='bad'?4200:2600);
+}
+function press(btn,fn){
+  if(!btn) return;
+  btn.classList.add('busy'); btn.disabled=true;
+  Promise.resolve().then(fn).then(
+    r=>{btn.classList.remove('busy');btn.disabled=false;
+        if(r&&r.msg) toast(r.msg, r.ok===false?'bad':'ok');
+        else btn.classList.add('ok'); setTimeout(()=>btn.classList.remove('ok'),1200);},
+    e=>{btn.classList.remove('busy');btn.disabled=false;toast('操作失败：'+(e&&e.message||e),'bad');}
+  );
+}
+async function post2(path,body){
+  const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+  return await r.json();
+}
+function handleLevel(ev){
+  const db=ev.db??-99;
+  const pct=Math.max(0,Math.min(100,(db+60)/60*100));
+  const el=document.getElementById('bar-'+ev.src), lb=document.getElementById('db-'+ev.src);
+  if(el) el.style.width=pct+'%';
+  if(lb) lb.textContent=db<=-98?'-99 dB':db.toFixed(1)+' dB';
+}
+function handle(ev){
+  switch(ev.type){
+    case 'level': handleLevel(ev);break;
+    case 'enrolling': {document.getElementById('pfok').textContent='正在录你的声音，请正常说话…';toast('🎙 正在录音，请朗读选中的句子');break;}
+    case 'enrolled': {
+      const pn=ev.profile?ev.profile.name:'';
+      const q=ev.quality||{};
+      const v=q.verdict||'';
+      let msg='声纹已保存到「'+(pn||'当前档案')+'」（'+((ev.profile&&ev.profile.refs)||0)+' 段参考向量）。';
+      if(v==='good') msg+=' 录音一致性良好，可以用。';
+      else if(v==='warn') msg+=' ⚠️ 录音里混进了不一致的声音（可能是背景或他人），建议在安静环境重录。';
+      else msg+=' ⚠️ 录到的有效语音太少，请重录。';
+      document.getElementById('pfok').textContent=msg;
+      toast(v==='good'?'✓ 声纹已保存':(v==='warn'?'⚠️ 录音质量存疑，建议重录':'⚠️ 没录到有效语音'));
+      loadVPs();break;}
+    case 'profile': loadVPs();break;
+    case 'mode': setModeUI(ev);toast(ev.mode==='single'?'单麦模式：非我的声音将聚成 对方 A/B/C':'双轨模式：对方=系统音轨');break;
+    case 'cluster': {
+      const cs=(ev.clusters||[]).map(c=>c.label+' '+Math.round(c.seconds)+'s').join(' · ');
+      const cal=ev.calibration||{};
+      if(cal.my_refs) document.getElementById('vppill').textContent='声纹：'+cal.my_refs+' 段参考';
+      document.getElementById('modepill').textContent=(document.getElementById('modepill').textContent.indexOf('单麦')>=0?'单麦':'双轨');
+      if(cs) document.getElementById('modepill').title=cs;
+      break;
+    }
+    case 'suggest_voice': {
+      suggestId=ev.id;
+      document.getElementById('vnsinfo').textContent=
+        '这个声音已经出现 '+(ev.seconds||0)+' 秒（'+(ev.parts||0)+' 段），暂叫「'+ev.label+'」。给它起个名字，之后左栏和纪要就叫这个名字。';
+      document.getElementById('vnsname').value='';
+      vns.style.display='block';
+      toast('识别到一个常出现的声音，可以命名');
+      break;
+    }
+    case 'voice_named': loadVoices();break;
+    case 'utterance': addUtterance(ev);break;
+    case 'utterance_fix': {
+      const u=document.getElementById('u'+ev.id);
+      if(u){
+        const b=u.querySelector('.who');b.textContent=ev.speaker;
+        b.className='who '+(ev.speaker.indexOf('环境声')>=0?'env':(ev.speaker.indexOf('待确认')>=0?'unsure':'mic'));
+        if(ev.text) u.querySelector('.txt').textContent=ev.text;
+      }
+      break;
+    }
+    case 'card': addCard(ev);break;
+    case 'card_update': updateCard(ev);break;
+    case 'mine': {
+      const c=cardEls[ev.card_id];
+      if(c){
+        let d=c.querySelector('.mine');
+        if(!d){d=document.createElement('div');d.className='src mine';
+          d.style.color='#93c5fd';c.appendChild(d);}
+        d.textContent='你实际说：'+ev.text;
+      }
+      break;
+    }
+    case 'corrected': toast('已按你的更正重新出卡：'+ev.text);break;
+    case 'need_repeat': toast('没听清你要更正的问题 —— 请直接说一遍', 'bad');break;
+    case 'utterance_text': {
+      const u=document.getElementById('u'+ev.id);
+      if(u) u.querySelector('.txt').textContent=ev.text;
+      break;
+    }
+    case 'alert': showAlert(ev);break;
+    case 'status':
+      statusEl.className=ev.state==='running'?'running':(ev.state==='error'?'error':'');
+      statusText.textContent=({idle:'未开始',starting:'启动中',running:'录制中',preflight:'自检中',stopping:'收尾中',stopped:'已停止',error:'出错'})[ev.state]||ev.state;
+      const running = ev.state==='running'||ev.state==='preflight';
+      document.getElementById('stopbtn').style.display = running ? '' : 'none';
+      document.getElementById('startbtn').style.display = (running||ev.state==='stopping') ? 'none' : '';
+      if(ev.state==='running'){t0=Date.now();startClock();}
+      if(ev.state==='stopped'){if(timer)clearInterval(timer);timer=null;}
+      break;
+    case 'session_start':
+      left.innerHTML='<div class="empty">等待语音…</div>';
+      right.innerHTML='<div class="empty">等待问题…</div>';
+      nLeft=0;nRight=0;
+      for(const k in cardEls) delete cardEls[k];
+      document.getElementById('cnt-left').textContent='0 条';
+      document.getElementById('cnt-right').textContent='0 张';
+      break;
+    case 'minimal': document.body.classList.toggle('collapsed',!!ev.on);break;
+    case 'stopped':
+      statusEl.className='';statusText.textContent='已停止';
+      document.getElementById('stopbtn').disabled=true;
+      openDrawer(ev.stats,ev.summary,ev.recording);break;
+  }
+}
+async function openDrawer(stats,summary,recording){
+  drawer.style.display='block';
+  let h='<h3>会话结束</h3>';
+  if(recording) h+=`<h4>录音（只保留最近一次）</h4><div style="font-size:12px;color:var(--dim);word-break:break-all">`+esc(recording)+'</div>';
+  if(summary){
+    const ul=a=>(a&&a.length)?'<ul>'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<div style="color:var(--dim)">（无）</div>';
+    h+=`<h4>纪要</h4>${ul(summary.minutes)}<h4>待办</h4>${ul(summary.todos)}<h4>待核实</h4>${ul(summary.pending)}`;
+  }
+  if(stats){
+    h+=`<h4>本场统计</h4><table>
+      <tr><td>时长</td><td>${stats.duration_s}s</td></tr>
+      <tr><td>应答卡</td><td>${stats.cards} 张（点击 ${stats.cards_clicked}）</td></tr>
+      <tr><td>首字延迟 p50/p95</td><td>${stats.ttfc_ms.p50}ms / ${stats.ttfc_ms.p95}ms</td></tr>
+      <tr><td>未出卡</td><td>${stats.missed} 句 ${esc(JSON.stringify(stats.missed_by_reason))}</td></tr>
+      <tr><td>异常提示</td><td>${stats.alerts.length} 次</td></tr></table>
+      <h4>漏报自查清单（这些句没出卡）</h4><ul id="missedlist"></ul>`;
+  }
+  drawerBody.innerHTML=h;
+  if(stats){
+    const ml=document.getElementById('missedlist');
+    ml.innerHTML = (stats.missed_list||[]).map(m=>`<li>[${fmt(m.t0||0)}] ${esc(m.text)} <span style="color:var(--dim)">（${esc(m.reason)}）</span></li>`).join('') || '<li style="color:var(--dim)">（无）</li>';
+  }
+}
+document.getElementById('drawerclose').onclick=()=>drawer.style.display='none';
+const pf=document.getElementById('pf');
+document.getElementById('pfbtn').onclick=()=>{pf.style.display='block';loadPrompts();loadVPs();loadVoices();};
+let promptData={prompts:[],hint:''};
+async function loadPrompts(){
+  try{
+    const r=await fetch('/prompts'); const d=await r.json();
+    promptData=d;
+    const box=document.getElementById('promptlist'); box.innerHTML='';
+    (d.prompts||[]).forEach((t,i)=>{
+      const div=document.createElement('div');
+      div.innerHTML='<span class="pk">'+(i+1)+'</span>';
+      div.appendChild(document.createTextNode(t));
+      div.onclick=()=>{
+        box.querySelectorAll('div').forEach(x=>x.classList.remove('sel'));
+        div.classList.add('sel');
+        toast('选中：'+t.slice(0,24)+'… 请朗读这一句');
+      };
+      box.appendChild(div);
+    });
+    if(!(d.prompts||[]).length) box.innerHTML='<div style="color:var(--dim)">（没有提示词）</div>';
+  }catch(e){}
+}
+document.getElementById('pfclose').onclick=()=>{pf.style.display='none';};
+document.getElementById('pfstart').onclick=()=>press(document.getElementById('pfstart'),async()=>{
+  await post2('/preflight/start');
+  document.getElementById('pfok').textContent='自检中：说句话，看两个电平条；也放一段别的声音看它落在哪一轨。';
+  return {msg:'自检已开始'};
+});
+document.getElementById('pfstop').onclick=()=>press(document.getElementById('pfstop'),async()=>{
+  await post2('/preflight/stop');
+  document.getElementById('pfok').textContent='自检结束。';
+  return {msg:'自检已结束'};
+});
+document.getElementById('enrollbtn').onclick=()=>press(document.getElementById('enrollbtn'),async()=>{
+  await post2('/enroll',{seconds:15});
+  return {msg:'开始录音：请朗读下面选中的句子，录满 15 秒'};
+});
+document.getElementById('pfgo').onclick=()=>press(document.getElementById('pfgo'),async()=>{
+  await post2('/preflight/stop');
+  pf.style.display='none';
+  return {msg:'自检结束，请点右上角「开始会议」'};
+});
+document.getElementById('pfclose').onclick=()=>{pf.style.display='none';};
+document.getElementById('addprompt').onclick=()=>press(document.getElementById('addprompt'),async()=>{
+  const v=document.getElementById('myprompt').value.trim();
+  if(!v) return {msg:'先写一句话再点加入', ok:false};
+  const r=await post2('/prompt/add',{text:v});
+  document.getElementById('myprompt').value='';
+  await loadPrompts();
+  return {msg:'已加入提示词表'};
+});
+document.getElementById('panelbtn').onclick=()=>openDrawer(null,null);
+
+// 分隔条拖拽：左右宽度可调（双击复位 50/50）
+(()=>{
+  const sp=document.getElementById('splitter'), main=document.querySelector('main');
+  let dragging=false;
+  const setW=(px)=>{
+    const r=main.getBoundingClientRect();
+    let w=(r.right-px)/r.width*100;
+    w=Math.max(18,Math.min(86,w));
+    document.documentElement.style.setProperty('--right-w', w+'%');
+  };
+  sp.addEventListener('mousedown',e=>{dragging=true;document.body.classList.add('dragging');e.preventDefault();});
+  window.addEventListener('mousemove',e=>{if(dragging)setW(e.clientX);});
+  window.addEventListener('mouseup',()=>{if(dragging){dragging=false;document.body.classList.remove('dragging');}});
+  sp.addEventListener('dblclick',()=>document.documentElement.style.setProperty('--right-w','50%'));
+  // 折叠态下不要分隔条
+  new MutationObserver(()=>{
+    sp.style.display=document.body.classList.contains('collapsed')?'none':'';
+  }).observe(document.body,{attributes:true,attributeFilter:['class']});
+})();
+
+// 快捷键：⌘⌥H 折叠/展开右栏（浏览器聚焦时生效 = 开会时的实际场景）
+document.addEventListener('keydown',e=>{
+  if((e.metaKey||e.ctrlKey)&&e.altKey&&(e.key==='h'||e.key==='H')){
+    e.preventDefault();document.getElementById('foldbtn').click();
+  }
+});
+document.getElementById('stopbtn').onclick=()=>press(document.getElementById('stopbtn'),async()=>{
+  await post2('/stop');
+  return {msg:'已停止，正在生成纪要…'};
+});
+document.getElementById('startbtn').onclick=()=>press(document.getElementById('startbtn'),async()=>{
+  await post2('/start');
+  return {msg:'会议已开始，正在录音'};
+});
+document.getElementById('panelbtn').onclick=()=>{openDrawer(null,null);toast('会话面板');};
+document.getElementById('foldbtn').onclick=()=>{
+  document.body.classList.toggle('collapsed');
+  const on=document.body.classList.contains('collapsed');
+  post2('/minimal',{on}).catch(()=>{});
+  toast(on?'右栏已收起（⌘⌥H 恢复）':'右栏已展开');
+};
+
+
+
+
+// ============ 单麦模式 / 说话人聚类 ============
+const vns=document.getElementById('vns');
+let suggestId=null;
+document.getElementById('modeDual').onclick=()=>press(document.getElementById('modeDual'),async()=>{
+  await post2('/mode',{mode:'dual'});return {msg:'已切到双轨：对方=系统音轨'};});
+document.getElementById('modeSingle').onclick=()=>press(document.getElementById('modeSingle'),async()=>{
+  await post2('/mode',{mode:'single'});return {msg:'已切到单麦：非我的声音将聚成 对方 A/B/C'};});
+function setModeUI(d){
+  document.getElementById('modepill').textContent = d.mode==='single' ? '单麦' : '双轨';
+  document.getElementById('modepill').style.borderColor = d.mode==='single' ? 'var(--warn)' : '';
+  document.getElementById('modeDual').classList.toggle('ok', d.mode!=='single');
+  document.getElementById('modeSingle').classList.toggle('ok', d.mode==='single');
+}
+async function loadVoices(){
+  try{
+    const d=await (await fetch('/voices')).json();
+    setModeUI(d);
+    const box=document.getElementById('voicelist'); if(!box) return;
+    box.innerHTML='';
+    (d.voices||[]).forEach(v=>{
+      const div=document.createElement('div');
+      div.style.display='flex';div.style.alignItems='center';
+      const sp=document.createElement('span');sp.style.flex='1';sp.textContent=v.name+' · '+v.added;
+      const del=document.createElement('button');del.textContent='删除';del.style.padding='1px 8px';
+      del.onclick=async()=>{await post2('/voice/forget',{name:v.name});loadVoices();toast('已忘记「'+v.name+'」');};
+      div.appendChild(sp);div.appendChild(del);box.appendChild(div);
+    });
+    if(!(d.voices||[]).length) box.innerHTML='<div style="color:var(--dim)">（还没有命名过声音）</div>';
+  }catch(e){}
+}
+document.getElementById('vnsok').onclick=()=>press(document.getElementById('vnsok'),async()=>{
+  const n=document.getElementById('vnsname').value.trim();
+  if(!n) return {msg:'先写个名字', ok:false};
+  if(suggestId!==null) await post2('/voice/name',{id:suggestId,name:n});
+  vns.style.display='none';await loadVoices();
+  return {msg:'已命名为「'+n+'」'};
+});
+document.getElementById('vnscancel').onclick=()=>{vns.style.display='none';};
+// ============ 会前准备 ============
+const pp=document.getElementById('pp');
+document.getElementById('prepbtn').onclick=()=>{pp.style.display='block';loadPrep();};
+document.getElementById('ppclose').onclick=()=>{pp.style.display='none';};
+async function loadPrep(){
+  try{
+    const d=await (await fetch('/prep')).json();
+    document.getElementById('pptopic').value=d.topic||'';
+    document.getElementById('ppnotes').value=d.notes||'';
+    document.getElementById('ppvault').value=d.vault||'';
+    document.getElementById('ppvstat').textContent=d.vault
+      ? ('已索引 '+d.vault_count+' 篇：'+d.vault) : '未设置';
+    const box=document.getElementById('ppdocs'); box.innerHTML='';
+    (d.docs||[]).forEach(x=>{
+      const div=document.createElement('div');
+      div.style.display='flex';div.style.alignItems='center';div.style.gap='6px';
+      const sp=document.createElement('span'); sp.style.flex='1';
+      sp.textContent=x.source+' · '+x.size+' 字';
+      const del=document.createElement('button'); del.textContent='×'; del.style.padding='1px 8px';
+      del.onclick=async()=>{await post2('/prep/doc/remove',{source:x.source});loadPrep();};
+      div.appendChild(sp);div.appendChild(del); box.appendChild(div);
+    });
+    if(!(d.docs||[]).length) box.innerHTML='<div style="color:var(--dim)">（还没有材料）</div>';
+    const tb=document.getElementById('ppterms'); tb.innerHTML='';
+    (d.terms||[]).forEach(t=>{
+      const div=document.createElement('div');
+      div.style.display='flex';div.style.alignItems='center';
+      const sp=document.createElement('span'); sp.style.flex='1'; sp.textContent=t;
+      const del=document.createElement('button'); del.textContent='×'; del.style.padding='1px 8px';
+      del.onclick=async()=>{await post2('/terms/remove',{text:t});loadPrep();};
+      div.appendChild(sp);div.appendChild(del); tb.appendChild(div);
+    });
+    if(!(d.terms||[]).length) tb.innerHTML='<div style="color:var(--dim)">（空）</div>';
+  }catch(e){}
+}
+document.getElementById('ppsave').onclick=()=>press(document.getElementById('ppsave'),async()=>{
+  await post2('/prep/topic',{topic:document.getElementById('pptopic').value});
+  await post2('/prep/notes',{text:document.getElementById('ppnotes').value});
+  document.getElementById('ppok').textContent='已保存。开会前点「开始会议」即可生效。';
+  return {msg:'会前准备已保存'};
+});
+document.getElementById('ppadd').onclick=()=>press(document.getElementById('ppadd'),async()=>{
+  const t=document.getElementById('ppnotes').value.trim();
+  if(!t) return {msg:'先粘贴一段材料', ok:false};
+  await post2('/prep/doc',{source:'粘贴材料',text:t});
+  await loadPrep();
+  return {msg:'已加为材料（可被检索并标来源）'};
+});
+document.getElementById('ppfile').onchange=async(e)=>{
+  const files=[...(e.target.files||[])];
+  if(!files.length) return;
+  let n=0;
+  for(const f of files){
+    const text=await f.text();
+    await post2('/prep/doc',{source:f.name,text:text.slice(0,200000)});
+    n++;
+  }
+  e.target.value='';
+  await loadPrep();
+  toast('已上传 '+n+' 个文件');
+};
+document.getElementById('ppvindex').onclick=()=>press(document.getElementById('ppvindex'),async()=>{
+  const p=document.getElementById('ppvault').value.trim();
+  if(!p) return {msg:'先填 Obsidian vault 路径', ok:false};
+  const r=await post2('/prep/vault',{path:p});
+  if(!r.ok) return {msg:r.error||'索引失败', ok:false};
+  await loadPrep();
+  return {msg:'已索引 '+r.count+' 篇'};
+});
+document.getElementById('pptermadd').onclick=()=>press(document.getElementById('pptermadd'),async()=>{
+  const v=document.getElementById('ppterm').value.trim();
+  if(!v) return {msg:'先输入术语', ok:false};
+  const r=await post2('/prep/terms',{text:v});
+  if(!r.ok) return {msg:'术语已存在', ok:false};
+  document.getElementById('ppterm').value='';
+  await loadPrep();
+  return {msg:'已加入热词'};
+});
+// ============ 声纹档案库（最多 3 个） ============
+async function loadVPs(){
+  try{
+    const d=await (await fetch('/voiceprints')).json();
+    const box=document.getElementById('vplist'); box.innerHTML='';
+    (d.profiles||[]).forEach(p=>{
+      const div=document.createElement('div');
+      div.style.display='flex';div.style.alignItems='center';div.style.gap='6px';
+      if(p.active) div.style.borderColor='var(--ok)';
+      const nm=document.createElement('span'); nm.style.flex='1';
+      const q=p.quality||{};
+      const qm=q.verdict==='good'?' ✓':(q.verdict==='warn'?' ⚠️质量存疑':'');
+      nm.textContent=p.name+(p.active?'（当前）':'')+' · '+p.refs+' 段'+qm;
+      const sel=document.createElement('button'); sel.textContent=p.active?'已选用':'选用';
+      sel.style.padding='1px 8px'; sel.disabled=!!p.active;
+      sel.onclick=async()=>{await post2('/voiceprint/select',{id:p.id});loadVPs();toast('已选用「'+p.name+'」');};
+      const del=document.createElement('button'); del.textContent='删除'; del.style.padding='1px 8px';
+      del.onclick=async()=>{await post2('/voiceprint/delete',{id:p.id});loadVPs();toast('已删除「'+p.name+'」');};
+      div.appendChild(nm);div.appendChild(sel);div.appendChild(del);
+      box.appendChild(div);
+    });
+    if(!(d.profiles||[]).length) box.innerHTML='<div style="color:var(--dim)">（还没有声纹档案）</div>';
+    document.getElementById('vpappend').disabled=!(d.profiles||[]).length;
+    const act=(d.profiles||[]).find(p=>p.active);
+    document.getElementById('vppill').textContent='声纹：'+(act?act.name:'未选');
+  }catch(e){}
+}
+document.getElementById('vpnew').onclick=()=>press(document.getElementById('vpnew'),async()=>{
+  const name=document.getElementById('vpname').value.trim()||'我的声纹';
+  const r=await post2('/voiceprint/new',{name});
+  if(!r.ok) return {msg:'最多只能存 3 个声纹，先删一个', ok:false};
+  document.getElementById('vpname').value='';
+  await post2('/enroll',{seconds:15,profile_id:r.id,append:false});
+  await loadVPs();
+  return {msg:'开始录音：读 3–5 句提示词'};
+});
+document.getElementById('vpappend').onclick=()=>press(document.getElementById('vpappend'),async()=>{
+  await post2('/enroll',{seconds:15,append:true});
+  await loadVPs();
+  return {msg:'追加录音：读 3–5 句提示词'};
+});
+// ============ 术语表（热词） ============
+const tf=document.getElementById('tf');
+document.getElementById('termsbtn').onclick=()=>{tf.style.display='block';loadTerms();};
+document.getElementById('termclose').onclick=()=>{tf.style.display='none';};
+async function loadTerms(){
+  try{
+    const r=await fetch('/terms'); const d=await r.json();
+    const box=document.getElementById('termlist'); box.innerHTML='';
+    (d.terms||[]).forEach(t=>{
+      const div=document.createElement('div');
+      div.style.display='flex';div.style.alignItems='center';div.style.gap='6px';
+      const sp=document.createElement('span'); sp.style.flex='1'; sp.textContent=t;
+      const del=document.createElement('button'); del.textContent='×'; del.style.padding='1px 8px';
+      del.onclick=async()=>{await post2('/terms/remove',{text:t});loadTerms();toast('已删除 '+t);};
+      div.appendChild(sp);div.appendChild(del);
+      box.appendChild(div);
+    });
+    if(!(d.terms||[]).length) box.innerHTML='<div style="color:var(--dim)">（空）</div>';
+  }catch(e){}
+}
+document.getElementById('termadd').onclick=()=>press(document.getElementById('termadd'),async()=>{
+  const v=document.getElementById('terminput').value.trim();
+  if(!v) return {msg:'先输入术语', ok:false};
+  await post2('/terms/add',{text:v});
+  document.getElementById('terminput').value='';
+  await loadTerms();
+  return {msg:'已加入 '+v};
+});
+
+// ============ 选区重答 ============
+const rg=document.getElementById('rg'), selbtn=document.getElementById('selbtn');
+let selText='';
+document.addEventListener('mouseup',()=>{
+  setTimeout(()=>{
+    const sel=window.getSelection();
+    const t=sel?String(sel).trim():'';
+    if(!t){selbtn.style.display='none';return;}
+    if(!left.contains(sel.anchorNode)&&!right.contains(sel.anchorNode)){selbtn.style.display='none';return;}
+    selText=t;
+    let rect=null;
+    try{rect=sel.getRangeAt(0).getBoundingClientRect();}catch(e){}
+    if(!rect){selbtn.style.display='none';return;}
+    selbtn.style.display='block';
+    selbtn.style.left=Math.max(8,Math.min(window.innerWidth-130,rect.left))+'px';
+    selbtn.style.top=Math.max(58,rect.top-34)+'px';
+  },10);
+});
+selbtn.onclick=()=>{
+  selbtn.style.display='none';
+  document.getElementById('rgtext').value=selText;
+  document.getElementById('rgnote').value='';
+  document.getElementById('rgok').textContent='';
+  rg.style.display='block';
+};
+document.getElementById('rgcancel').onclick=()=>{rg.style.display='none';};
+document.getElementById('rggo').onclick=()=>press(document.getElementById('rggo'),async()=>{
+  const text=document.getElementById('rgtext').value.trim();
+  if(!text) return {msg:'先选中一段话', ok:false};
+  const note=document.getElementById('rgnote').value.trim();
+  const r=await post2('/card/regenerate',{text,note});
+  if(!r.ok) return {msg:'重新回答失败', ok:false};
+  document.getElementById('rgok').textContent='已生成新卡，见右栏底部。';
+  return {msg:'重新回答完成'};
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){rg.style.display='none';tf.style.display='none';pp.style.display='none';
+    const fp=document.getElementById('fixpop'); if(fp) fp.style.display='none';}
+});
+
+loadVoices();loadVPs();
+// 深链：#prep / #voice / #terms 直接打开对应面板（也便于分享当前状态）
+(()=>{const h=(location.hash||'').replace('#','');
+  if(h==='prep'){pp.style.display='block';loadPrep();}
+  else if(h==='voice'){pf.style.display='block';loadPrompts();loadVPs();loadVoices();}
+  else if(h==='terms'){tf.style.display='block';loadTerms();}
+})();
+const es=new EventSource('/events');
+es.onmessage=e=>handle(JSON.parse(e.data));
+es.onerror=()=>{statusText.textContent='重连中…';};
+</script>
+</body>
+</html>

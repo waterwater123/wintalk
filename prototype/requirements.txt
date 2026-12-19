@@ -1,0 +1,10 @@
+# 实测环境：Python 3.11.14 · macOS (Apple Silicon)
+# 转写 + VAD
+numpy==2.4.6
+sherpa-onnx==2.0.4
+
+# 仅「说话人归属」需要（CAM++ 声纹）。
+# 不需要归属判定时可不装，启动加 --no-voiceprint。
+modelscope==1.40.3
+torch==2.16.0
+torchaudio==2.11.1

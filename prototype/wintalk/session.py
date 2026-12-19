@@ -1,0 +1,910 @@
+"""会话状态机 + 话轮 → 卡片。
+
+生命周期（可反复启停；停止即真停）：
+    服务常驻，会话可反复开：
+      idle ──开始──> running ──停止──> stopped ──开始──> running …
+    预检模式：preflight（只测声音，不出卡、不写正式纪要）
+
+失败可见性（ADR-0020 §20.5）：麦克风/采集/云端失败都必须明确报错，不静默降级。
+"""
+import queue
+import re
+import threading
+import time
+import uuid
+
+from . import llm
+from .metrics import Metrics
+from .speaker import Clusterer
+from .voiceprint import Voiceprint, ENROLL_PROMPTS, CUSTOM_PROMPT_HINT
+
+MIN_LEN_FOR_CARD = 4
+SKIP_PREFIX = ("转写", "谢谢", "再见")
+
+# 「口头更正」识别：我说"你刚才的问题是不是 X" → 用 X 重新出卡（要求）
+CORRECTION_PATS = [
+    # 你(刚才)问/说/提(的)(那个)(问题)(是不是|是|对不对|对吧)X
+    re.compile(r"(?:你|您)(?:刚才|刚刚|方才|前面|先前|上次)?(?:问|说|提|讲)的?"
+               r"(?:那个|这个|此)?(?:问题)?\s*"
+               r"(?:是不是|是|对不对|对吧|有没有|等于)\s*(.{2,80})"),
+    # 你(刚才)的(问题|意思)(是不是|是|就是|应该是)X
+    re.compile(r"(?:你|您)(?:刚才|刚刚|方才|前面|先前|上次)?的?"
+               r"(?:问题|意思|说法)(?:应该)?\s*"
+               r"(?:是不是|是|就是|应该是)\s*(.{2,80})"),
+]
+CORRECTION_VAGUE = ("不是这个意思", "你理解错了", "答非所问", "不对")
+_TAIL_JUNK = re.compile(r"[的地了吧呢啊呀嘛哦喔嗯。？！?!，,、；;：:\s]+$")
+_TAIL_PAT = re.compile(r"(对不对|对吧|是不是|是吗|吗|对|是)$")
+
+
+def _clean_correction(c: str) -> str:
+    c = _TAIL_JUNK.sub("", (c or "").strip())
+    c = _TAIL_PAT.sub("", c).strip()
+    return c
+
+
+def detect_correction(text):
+    """返回 (更正内容, 是否明确)。内容为空表示"你听错了"但没说正确内容。"""
+    t = (text or "").strip()
+    for pat in CORRECTION_PATS:
+        m = pat.search(t)
+        if m:
+            c = _clean_correction(m.group(1))
+            c = re.sub(r"^(就是|其实)", "", c).strip()
+            if len(c) >= 2:
+                return c, True
+    for kw in CORRECTION_VAGUE:
+        if kw in t:
+            return "", False
+    return None, None
+
+# 麦克风轨归属三态 → 显示名（ADR-0026 §26.2）
+SPEAKER = {"me": "我", "unsure": "我（待确认）", "other": "环境声"}
+
+
+class Session:
+    def __init__(self, hub, api_key, out_dir, enable_llm=True, voiceprint=None):
+        self.hub = hub
+        self.api_key = api_key
+        self.enable_llm = enable_llm and bool(api_key)
+        self.vp = voiceprint
+        self.out_dir = out_dir
+        self.lock = threading.RLock()
+
+        self.state = "idle"
+        self.preflight = False
+        self.active = False
+        self.utt_id = 0
+        self.card_id = 0
+        self.history = []
+        self.lines = []
+        self.llm_q = queue.Queue()
+        self.worker = None
+        self.metrics = None
+        self.sid = None
+        self.levels = {"sys": 0.0, "mic": 0.0}
+        self.minimal = False        # 最小形态（右栏收窄）
+        # 采集钩子（由 cli 注入）：开会时拉起采集，停止时收回
+        self.on_capture_toggle = None
+        self.on_capture_stop = None
+        self.enroll_seconds = 0.0
+        self.session_seq = 0
+        self.terms = None          # 术语表（热词）
+        self.prep = None           # 会前准备（主题/材料/Obsidian）
+        self.recorder = None       # 录音留存（只保留最近一次）
+        self.on_record_start = None
+        self.on_record_stop = None
+        self.segments = {}         # uid → 该话轮音频（人工纠正归属时回灌用）
+        self.seg_order = []
+        self.last_card = None      # 上一张卡（"同一个问题"的合并判定用）
+        self.card_for = {}         # uid → 已出卡的卡片 id
+        # 单麦模式（声音不经过这台 Mac）：非我的片段聚类成 对方 A/B/C
+        self.mode = "dual"         # dual=双轨（默认）/ single=单麦
+        self.clusterer = Clusterer()
+        self.known = None          # 已命名的声音档案（KnownVoices）
+        self.last_other_card = 0.0 # 单麦自动出卡的节流
+        self.cluster_card = {}     # 簇 id → (card_id, ts)：同一人连续几段合成一张卡
+        # 模式漏切检测（选甲：只提示，不自动切）
+        self.last_sys_voice = 0.0  # 系统音轨最后一次有语音
+        self.other_recent = []     # 最近 60 秒内"非我"语音的时间戳
+        self.last_mode_hint = 0.0
+        self.utt_cluster = {}      # uid → 簇标签
+        self.pending_other = []    # 麦克风轨里"疑似对方（未出卡）"的话轮
+        self.infer_times = []      # 隐式推断的节流时间戳
+        self._line_uids = {}       # uid → lines 下标（纠正归属时同步纪要）
+
+    # ---------- 状态 ----------
+    def _set_state(self, s, **extra):
+        self.state = s
+        ev = {"type": "status", "state": s}
+        ev.update(extra)
+        self.hub.publish(ev)
+
+    def alert(self, level, code, text):
+        self.metrics.alert(level, code, text) if self.metrics else None
+        self.hub.publish({"type": "alert", "level": level, "code": code, "text": text})
+
+    SYS_SILENT_HINT_AFTER = 60.0    # 系统音轨静默多久后提示
+    HINT_COOLDOWN = 300.0           # 同一条提示至少隔 5 分钟再提
+
+    def _maybe_hint_single_mic(self, now):
+        """双轨模式下：麦克风听到有人说话，但系统音轨长时间全空
+        ⇒ 对方声音很可能不在这台 Mac 上（手机外放），提示切单麦。**只提示，不自动切**。"""
+        if self.mode != "dual" or not self.active:
+            return False
+        if now - self.last_sys_voice < self.SYS_SILENT_HINT_AFTER:
+            return False
+        if now - self.last_mode_hint < self.HINT_COOLDOWN:
+            return False
+        if len(self.other_recent) < 2:      # 单次咳嗽/键盘声不算
+            return False
+        self.last_mode_hint = now
+        self.hub.publish({
+            "type": "alert", "level": "warn", "code": "maybe_single_mic",
+            "text": "麦克风连续听到有人说话，但系统音轨已经 %.0f 秒没声音——"
+                    "对方可能是用手机外放开会。这种情况出卡需要切到「单麦」模式。"
+                    "（也可能对方只是安静了一会儿）" % (now - self.last_sys_voice),
+            "action": {"kind": "mode", "value": "single", "label": "切到单麦"}})
+        return True
+
+    def calibration(self):
+        """校准度：越用越准的可见指标（："如果会议时间长可以持续校准"）。"""
+        refs = len(self.vp.me_refs) if self.vp else 0
+        neg = len(self.vp.other_refs) if self.vp else 0
+        cl = self.clusterer.snapshot() if self.clusterer else []
+        return {"my_refs": refs, "neg_refs": neg,
+                "clusters": len(cl),
+                "other_seconds": round(sum(c["seconds"] for c in cl), 1),
+                "utterances": len(self.history)}
+
+    def set_mode(self, mode: str):
+        mode = "single" if mode == "single" else "dual"
+        self.mode = mode
+        self.clusterer.reset()
+        self.last_other_card = 0.0
+        self.hub.publish({"type": "mode", "mode": self.mode,
+                          "clusters": self.clusterer.snapshot()})
+        return self.mode
+
+    def set_minimal(self, on: bool):
+        self.minimal = bool(on)
+        self.hub.publish({"type": "minimal", "on": self.minimal})
+
+    def set_level(self, src, rms):
+        self.levels[src] = rms
+        self.hub.publish({"type": "level", "src": src, "rms": round(rms, 5),
+                          "db": (round(20 * (rms ** 0.4342944819), 1) if rms > 0 else -99)})
+
+    # ---------- 会话生命周期 ----------
+    def start(self):
+        """开一场新会话。已结束 → 可再次开始。"""
+        with self.lock:
+            if self.state in ("running", "starting"):
+                return False
+            if self.active:
+                self._finish_locked()
+            self.session_seq += 1
+            self.sid = (time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:4])
+            self.metrics = Metrics(self.out_dir, self.sid)
+            self.utt_id = 0
+            self.card_id = 0
+            self.clusterer.reset()
+            self.card_for = {}
+            self.utt_cluster = {}
+            self.cluster_card = {}
+            self.last_sys_voice = time.time()
+            self.other_recent = []
+            self.last_mode_hint = 0.0
+            self.history = []
+            self.lines = []
+            self.llm_q = queue.Queue()
+            self.active = True
+            self.preflight = False
+            self.worker = threading.Thread(target=self._llm_worker, daemon=True)
+            self.worker.start()
+            sid = self.sid
+        if self.on_record_start:
+            try:
+                self.on_record_start(sid)
+            except Exception as e:
+                self.alert("error", "record_start_failed", f"录音启动失败：{e}")
+        if self.on_capture_toggle:
+            try:
+                self.on_capture_toggle()
+            except Exception as e:
+                self.alert("error", "capture_start_failed", f"采集启动失败：{e}")
+        self._set_state("running", sid=sid)
+        self.hub.publish({"type": "session_start", "sid": sid})
+        return True
+
+    def stop(self):
+        with self.lock:
+            if not self.active:
+                return False
+        self._finish_locked()
+        return True
+
+    def _finish_locked(self):
+        """结束当前会话：落盘 summary + metrics，服务继续存活。"""
+        with self.lock:
+            if not self.active:
+                return
+            self.active = False
+            sid = self.sid
+            summary = None
+            if self.enable_llm and self.lines:
+                try:
+                    summary = llm.make_summary(self.lines, self.api_key)
+                except Exception as e:
+                    self.alert("error", "summary_failed", f"会后总结生成失败：{e}")
+            stats = self.metrics.finish({"summary": summary, "utterances": len(self.history)})
+            self.llm_q.put(None)
+            if self.worker:
+                self.worker.join(timeout=10)
+                self.worker = None
+        if self.on_capture_stop:
+            try:
+                self.on_capture_stop()
+            except Exception:
+                pass
+        rec_path = None
+        if self.on_record_stop:
+            try:
+                meta = self.on_record_stop(transcript=self.history,
+                                           cards=(self.metrics.cards if self.metrics else []),
+                                           stats=stats)
+                if meta:
+                    rec_path = str(self.recorder.dir) if self.recorder else None
+            except Exception as e:
+                self.alert("error", "record_stop_failed", f"录音保存失败：{e}")
+        self.hub.publish({"type": "stopped", "summary": summary, "stats": stats,
+                          "recording": rec_path})
+        self._set_state("stopped")
+
+    # ---------- 预检 ----------
+    def start_preflight(self):
+        self.preflight = True
+        self.state = "preflight"
+        if self.on_capture_toggle:
+            try:
+                self.on_capture_toggle()
+            except Exception as e:
+                self.alert("error", "capture_start_failed", f"采集启动失败：{e}")
+        self.hub.publish({"type": "status", "state": "preflight"})
+
+    def end_preflight(self):
+        self.preflight = False
+        if not self.active and self.on_capture_stop:
+            try:
+                self.on_capture_stop()
+            except Exception:
+                pass
+        if not self.active:
+            self._set_state("idle")
+
+    def enroll_prompts(self):
+        base = list(ENROLL_PROMPTS)
+        if self.vp is not None:
+            base += list(self.vp.custom_prompts)
+        return {"prompts": base, "hint": CUSTOM_PROMPT_HINT,
+                "seconds": self.enroll_seconds or 15.0}
+
+    def add_custom_prompt(self, text):
+        text = (text or "").strip()
+        if not text:
+            return False
+        if self.vp is not None:
+            self.vp.custom_prompts.append(text)
+        self.hub.publish({"type": "prompt_added", "text": text})
+        return True
+
+    def start_enroll(self, seconds=30.0, profile_id=None, name=None, append=True):
+        """录声纹。profile_id=None → 录进当前档案；没有档案则新建一个（name）。"""
+        if self.vp is None:
+            self.alert("warn", "no_voiceprint", "声纹模型不可用，无法录制我的声音")
+            return False
+        self.enroll_seconds = seconds
+        if profile_id is None and not self.vp.active_id:
+            pid = self.vp.create_profile(name or "我的声纹")
+            if pid is None:
+                self.alert("warn", "too_many_profiles",
+                          f"最多只能存 {self.vp.MAX_PROFILES} 个声纹，先删一个再录")
+                return False
+            self.vp.select_profile(pid)
+            append = False
+        self.vp.enroll_start(profile_id=profile_id or self.vp.active_id, append=append)
+        self.hub.publish({"type": "enrolling", "seconds": seconds,
+                          "profile": self._vp_profile_info(),
+                          "append": bool(append)})
+        return True
+
+    def _vp_profile_info(self):
+        if self.vp is None:
+            return None
+        ps = self.vp.list_profiles()
+        act = next((p for p in ps if p["active"]), None)
+        return act
+
+    # ---------- 声纹档案库（最多 3 个，开会选一个） ----------
+    def list_profiles(self):
+        if self.vp is None:
+            return {"profiles": [], "max": 3, "active": None, "ready": False}
+        return {"profiles": self.vp.list_profiles(), "max": self.vp.MAX_PROFILES,
+                "active": self.vp.active_id, "ready": True}
+
+    def new_profile(self, name):
+        if self.vp is None:
+            return None
+        pid = self.vp.create_profile(name)
+        if pid:
+            self.vp.select_profile(pid)
+            self.hub.publish({"type": "profile", "profiles": self.vp.list_profiles(),
+                              "active": self.vp.active_id})
+        return pid
+
+    def select_profile(self, pid):
+        if self.vp is None:
+            return False
+        ok = self.vp.select_profile(pid)
+        self.hub.publish({"type": "profile", "profiles": self.vp.list_profiles(),
+                          "active": self.vp.active_id})
+        return ok
+
+    def delete_profile(self, pid):
+        if self.vp is None:
+            return False
+        ok = self.vp.delete_profile(pid)
+        self.hub.publish({"type": "profile", "profiles": self.vp.list_profiles(),
+                          "active": self.vp.active_id})
+        return ok
+
+    def rename_profile(self, pid, name):
+        if self.vp is None:
+            return False
+        ok = self.vp.rename_profile(pid, name)
+        self.hub.publish({"type": "profile", "profiles": self.vp.list_profiles(),
+                          "active": self.vp.active_id})
+        return ok
+
+    # ---------- 片段留存 & 人工纠正（问题1 的兜底） ----------
+    def _keep_segment(self, uid, samples):
+        """留存麦克风轨片段，人工点一下纠正归属时可回灌声纹模板。"""
+        import numpy as np
+        self.segments[uid] = np.asarray(samples, dtype=np.float32)
+        self.seg_order.append(uid)
+        while len(self.seg_order) > 60:          # 最多留 60 段（约 3 分钟）
+            old = self.seg_order.pop(0)
+            self.segments.pop(old, None)
+
+    def fix_attribution(self, uid, is_me):
+        """人工纠正某句麦克风话轮的归属：True=这是我，False=不是我。
+
+        纠正结果回灌声纹（我的样本 → 模板；不是我的 → 负样本），后续判定更准。
+        """
+        samples = self.segments.get(int(uid))
+        ok = False
+        if samples is not None and self.vp is not None:
+            ok = self.vp.add_ref(samples, "me" if is_me else "other")
+        label = "我" if is_me else "环境声"
+        # 同步修正纪要正文里的说话人
+        with self.lock:
+            for h in self.history:
+                if h.get("uid") == int(uid):
+                    h["speaker"] = label
+            idx = self._line_uids.get(int(uid))
+            if idx is not None and 0 <= idx < len(self.lines):
+                body = self.lines[idx].split("：", 1)[-1]
+                if label == "环境声":
+                    self.lines.pop(idx)
+                    self._line_uids = {k: (v - 1 if v > idx else v)
+                                       for k, v in self._line_uids.items()}
+                else:
+                    self.lines[idx] = f"{label}：{body}"
+        self.hub.publish({"type": "utterance_fix", "id": int(uid), "speaker": label,
+                          "applied": bool(ok)})
+        return ok
+
+    # ---------- 单麦：非我片段的聚类归属 ----------
+    OTHER_CARD_GAP = 6.0        # 单麦自动出卡的最小间隔（秒）
+    CLUSTER_MERGE_WINDOW = 20.0 # 同一簇 20 秒内的连续片段合成一张卡
+
+    def _cluster_owner(self, uid, samples):
+        """把麦克风轨里"不是我"的片段归到某个说话人簇。返回 (标签, 是否出卡)。
+
+        分层（："最开始的关键是识别我和其他人，然后是其他几个人"）：
+          · 最早出现的那个簇 = 默认对方，**第一句就出卡**（实测零额外延迟）；
+          · 后来才出现的人要攒够（≥10s / ≥2 段）才出，避免咳嗽/环境音冒充"第三个人"；
+          · 攒够 3 分钟 → 建议命名（不需要提前录任何人的声纹）。
+        """
+        if self.vp is None:
+            return "", False, None
+        emb = self.vp.embed(samples)
+        if emb is None:            # 音频太短（<0.5s）算不出声纹
+            return "", False, None
+        cid, state = self.clusterer.add(emb, len(samples) / 16000.0)
+        name, _ = (self.known.match(emb) if self.known else (None, None))
+        c = self.clusterer.get(cid) if cid is not None else None
+        sure = bool(c is not None and self.clusterer.can_emit(cid))
+        # 没攒够的簇**不许谎报"有这个人"**：叫「疑似对方」，也不自动出卡
+        # （咳嗽/键盘声连来几段也会成簇，早期分不清是人还是噪声）
+        label = (name or (c["label"] if c else "")) if sure else "疑似对方"
+        if c is not None:
+            self.utt_cluster[uid] = c["id"]
+        if not sure:
+            with self.lock:
+                self.pending_other.append({"uid": uid, "t0": time.time(), "text": "",
+                                           "wall": time.time()})
+                self.pending_other = self.pending_other[-8:]
+        self.hub.publish({"type": "cluster", "clusters": self.clusterer.snapshot(),
+                          "calibration": self.calibration()})
+        for sc in self.clusterer.due_suggestions():
+            self.hub.publish({"type": "suggest_voice", "id": sc["id"], "label": sc["label"],
+                              "seconds": round(sc["seconds"], 0), "parts": sc["parts"]})
+        now = time.time()
+        emit = bool(cid is not None and self.active and self.enable_llm
+                    and self.clusterer.can_emit(cid)
+                    and now - self.last_other_card >= self.OTHER_CARD_GAP)
+        merge_id = None
+        if emit:
+            self.last_other_card = now
+            prev = self.cluster_card.get(cid)
+            if prev and now - prev[1] < self.CLUSTER_MERGE_WINDOW:
+                merge_id = prev[0]      # 同一人刚出过卡 → 更新那张，而不是刷屏
+        return (label, emit, merge_id)
+
+    # ---------- 隐式提炼：对方（残缺/被判噪声）+ 我的回答 → 重建问题 ----------
+    INFER_WINDOW = 12.0     # 我的回答必须在对方话轮之后 12 秒内
+    INFER_MAX_PER_MIN = 2   # 每分钟最多推断 2 次，防止刷屏
+
+    def _maybe_infer(self, my_text, my_uid=None):
+        """我说的话紧跟在一条"未出卡的对方/疑似对方"话轮后面 → 用它重建对方的问题。"""
+        now = time.time()
+        my_uid = int(my_uid or 0)
+        self.infer_times = [t for t in self.infer_times if now - t < 60]
+        if len(self.infer_times) >= self.INFER_MAX_PER_MIN:
+            return False
+        target = None
+        for item in reversed(self.pending_other):
+            if item["uid"] in self.card_for or item["uid"] >= my_uid:
+                continue          # 不能用自己或更新的片段当"对方的问题"
+            if 0 <= (now - item.get("wall", now)) <= self.INFER_WINDOW:
+                target = item
+                break
+        if target is None:
+            return False
+        self.infer_times.append(now)
+        self._make_inferred_card(target, my_text)
+        return True
+
+    def _make_inferred_card(self, target, my_text):
+        """把「对方那句（可能残缺）+ 我的回答」交给模型重建问题并出卡。"""
+        with self.lock:
+            ctx = [f"{h['speaker']}：{h['text']}" for h in self.history[-8:]]
+        question = target["text"]
+        extra = ("对方刚才那句话可能没记全。我随后说了：" + my_text +
+                 "。请据此重建对方真正想问的问题（把我这句话当作线索），"
+                 "并给出针对这个问题的建议回答。")
+        glossary = self.terms.glossary() if self.terms else ""
+        prep_ctx, prep_sources = ("", [])
+        if self.prep is not None:
+            prep_ctx, prep_sources = self.prep.context(question)
+        try:
+            card, ttfc, total = llm.make_card(ctx, question, self.api_key, glossary=glossary,
+                                              extra=extra, prep_ctx=prep_ctx,
+                                              forced_sources=prep_sources)
+        except Exception as e:
+            self.alert("error", "infer_failed", f"推断问题失败：{e}")
+            return False
+        tier = card.get("tier") or "T2"
+        q = card.get("q") or question
+        with self.lock:
+            self.card_id += 1
+            cid = self.card_id
+            self.card_for[target["uid"]] = cid
+        self._metric_card(cid, target["uid"], tier, ttfc, total, q,
+                          sources=card.get("sources"),
+                          needs_verify=card.get("needs_verify"),
+                          flaw=card.get("flaw", ""))
+        self.hub.publish({"type": "card", "id": cid, "for": target["uid"], "tier": tier,
+                          "q": q, "a": card.get("a", ""),
+                          "sources": card.get("sources", []),
+                          "needs_verify": card.get("needs_verify", False),
+                          "flaw": card.get("flaw", ""), "script": card.get("script", ""),
+                          "ttfc_ms": int(ttfc), "total_ms": int(total),
+                          "inferred": True})
+        self.hub.publish({"type": "utterance_fix", "id": target["uid"],
+                          "speaker": "对方（据你的回答推断）"})
+        self.last_card = {"id": cid, "q": q, "ts": time.time()}
+        return True
+
+    # ---------- 出卡：手动点一下 / 单麦聚类自动 共用 ----------
+    def _emit_card(self, uid, label="对方", source="", extra="", text=None, merge_id=None):
+        uid = int(uid)
+        with self.lock:
+            item = next((x for x in self.pending_other if x["uid"] == uid), None)
+            history_text = next((h["text"] for h in self.history if h.get("uid") == uid), None)
+            ctx = [f"{h['speaker']}：{h['text']}" for h in self.history[-8:]]
+        question = (text or history_text or (item or {}).get("text") or "").strip()
+        if not question:
+            return False
+        glossary = self.terms.glossary() if self.terms else ""
+        prep_ctx, prep_sources = ("", [])
+        if self.prep is not None:
+            prep_ctx, prep_sources = self.prep.context(question)
+        try:
+            card, ttfc, total = llm.make_card(ctx, question, self.api_key, glossary=glossary,
+                                              extra=extra, prep_ctx=prep_ctx,
+                                              forced_sources=prep_sources)
+        except Exception as e:
+            self.alert("error", "card_failed", f"出卡失败：{e}")
+            return False
+        tier = card.get("tier") or "T2"
+        q = card.get("q") or question
+        if tier == "T3":
+            self.metrics.missed(uid, 0, question, "t3_not_need_me") if self.metrics else None
+            return False
+        with self.lock:
+            cid = merge_id or 0
+            if not cid:
+                self.card_id += 1
+                cid = self.card_id
+            self.card_for[uid] = cid
+            c_id = self.utt_cluster.get(uid)
+            if c_id is not None:
+                self.cluster_card[c_id] = (cid, time.time())
+        self._metric_card(cid, uid, tier, ttfc, total, q,
+                          sources=card.get("sources"),
+                          needs_verify=card.get("needs_verify"),
+                          flaw=card.get("flaw", ""))
+        etype = "card_update" if merge_id else "card"
+        self.hub.publish({"type": etype, "id": cid, "for": uid, "tier": tier,
+                          "q": q, "a": card.get("a", ""),
+                          "sources": card.get("sources", []),
+                          "needs_verify": card.get("needs_verify", False),
+                          "flaw": card.get("flaw", ""), "script": card.get("script", ""),
+                          "ttfc_ms": int(ttfc), "total_ms": int(total),
+                          "owner": label, "owner_src": source,
+                          "merged": bool(merge_id)})
+        if source == "已确认":
+            self.hub.publish({"type": "utterance_fix", "id": uid, "speaker": "对方（你已确认）"})
+        self.last_card = {"id": cid, "q": q, "ts": time.time()}
+        return True
+
+    def make_card_from_utterance(self, uid, text=None):
+        """人工点一下麦克风轨里"疑似对方"的片段 → 用它出卡。"""
+        return self._emit_card(uid, label="对方（你已确认）", source="已确认", text=text,
+                               extra="注意：这句话由已确认是对方说的。")
+
+    # ---------- 命名一个声音（"攒够再认人"） ----------
+    def name_voice(self, cid, name):
+        c = self.clusterer.get(int(cid))
+        if not c:
+            return False
+        self.clusterer.rename(c["id"], name)
+        if self.known is not None:
+            self.known.add(name.strip()[:12], c["center"])
+        self.hub.publish({"type": "voice_named", "id": c["id"], "name": name,
+                          "voices": self.known.list() if self.known else [],
+                          "clusters": self.clusterer.snapshot()})
+        return True
+
+    def list_voices(self):
+        return {"voices": self.known.list() if self.known else [],
+                "clusters": self.clusterer.snapshot(), "mode": self.mode}
+
+    def forget_voice(self, name):
+        ok = self.known.remove(name) if self.known else False
+        self.hub.publish({"type": "voice_named", "voices": self.known.list() if self.known else []})
+        return ok
+
+    # ---------- 口头更正（"你刚才的问题是不是 X"） ----------
+    def _apply_correction(self, corr, sure, raw_text):
+        """我说"你刚才的问题是不是 X" → 用 X 重新出卡（更新上一张卡）。"""
+        if not sure:
+            self.hub.publish({"type": "need_repeat", "text": raw_text})
+            self.alert("info", "need_repeat",
+                      "听到你说对方的问题记错了，但没听清正确内容 —— 请直接说一遍问题")
+            return False
+        with self.lock:
+            ctx = [f"{h['speaker']}：{h['text']}" for h in self.history[-8:]]
+            last_id = self.last_card["id"] if self.last_card else None
+        glossary = self.terms.glossary() if self.terms else ""
+        prep_ctx, prep_sources = ("", [])
+        if self.prep is not None:
+            prep_ctx, prep_sources = self.prep.context(corr)
+        try:
+            card, ttfc, total = llm.make_card(ctx, corr, self.api_key, glossary=glossary,
+                                              extra="注意：对方刚才的问题已被更正为：" + corr,
+                                              prep_ctx=prep_ctx, forced_sources=prep_sources)
+        except Exception as e:
+            self.alert("error", "correct_failed", f"按更正重新出卡失败：{e}")
+            return False
+        tier = card.get("tier") or "T2"
+        q = card.get("q") or corr
+        with self.lock:
+            if last_id:
+                cid = last_id
+            else:
+                self.card_id += 1
+                cid = self.card_id
+        self._metric_card(cid, 0, tier, ttfc, total, q,
+                          sources=card.get("sources"),
+                          needs_verify=card.get("needs_verify"),
+                          flaw=card.get("flaw", ""))
+        self.hub.publish({"type": "corrected", "text": corr})
+        # 左栏里那条"疑似对方"一并改成"你已确认"的版本
+        with self.lock:
+            pend = [x for x in self.pending_other if x["uid"] not in self.card_for]
+        if pend:
+            last = pend[-1]
+            self.hub.publish({"type": "utterance_fix", "id": last["uid"],
+                              "speaker": "对方（你已确认）", "text": corr})
+            self.pending_other = [x for x in self.pending_other if x["uid"] != last["uid"]]
+        self.hub.publish({"type": "card_update", "id": cid, "for": 0, "tier": tier,
+                          "q": q, "a": card.get("a", ""),
+                          "sources": card.get("sources", []),
+                          "needs_verify": card.get("needs_verify", False),
+                          "flaw": card.get("flaw", ""), "script": card.get("script", ""),
+                          "ttfc_ms": int(ttfc), "total_ms": int(total),
+                          "corrected": True})
+        self.last_card = {"id": cid, "q": q, "ts": time.time()}
+        return True
+
+    # ---------- 改对方那句话（手动更正） ----------
+    def fix_utterance_text(self, uid, text):
+        """左栏点对方的话 → 改文字 → 重新出卡。"""
+        text = (text or "").strip()
+        if not text:
+            return False
+        with self.lock:
+            for h in self.history:
+                if h.get("uid") == int(uid):
+                    h["text"] = text
+                    break
+            ctx = [f"{h['speaker']}：{h['text']}" for h in self.history[-8:]]
+        self.hub.publish({"type": "utterance_text", "id": int(uid), "text": text})
+        glossary = self.terms.glossary() if self.terms else ""
+        try:
+            card, ttfc, total = llm.make_card(ctx, text, self.api_key, glossary=glossary,
+                                              extra="注意：这句话的转写刚被手动更正过。")
+        except Exception as e:
+            self.alert("error", "refix_failed", f"重新出卡失败：{e}")
+            return False
+        tier = card.get("tier") or "T2"
+        q = card.get("q") or text
+        with self.lock:
+            self.card_id += 1
+            cid = self.card_id
+        self._metric_card(cid, int(uid), tier, ttfc, total, q,
+                          sources=card.get("sources"),
+                          needs_verify=card.get("needs_verify"),
+                          flaw=card.get("flaw", ""))
+        self.hub.publish({"type": "card", "id": cid, "for": int(uid), "tier": tier,
+                          "q": q, "a": card.get("a", ""),
+                          "sources": card.get("sources", []),
+                          "needs_verify": card.get("needs_verify", False),
+                          "flaw": card.get("flaw", ""), "script": card.get("script", ""),
+                          "ttfc_ms": int(ttfc), "total_ms": int(total)})
+        self.last_card = {"id": cid, "q": q, "ts": time.time()}
+        return True
+
+    # ---------- 选区重答（问题4） ----------
+    def regenerate(self, text, note=""):
+        """按选中内容重新回答一张卡。返回 (card_dict, ok)。"""
+        text = (text or "").strip()
+        if not text:
+            return None, False
+        if not self.enable_llm:
+            self.alert("warn", "llm_disabled", "未配置答案模型，无法重新回答")
+            return None, False
+        with self.lock:
+            ctx = [f"{h['speaker']}：{h['text']}" for h in self.history[-8:]]
+        glossary = self.terms.glossary() if self.terms else ""
+        prep_ctx, prep_sources = ("", [])
+        if self.prep is not None:
+            prep_ctx, prep_sources = self.prep.context(text)
+        try:
+            card, ttfc, total = llm.regenerate(ctx, text, self.api_key,
+                                               glossary=glossary, extra=note or "",
+                                               prep_ctx=prep_ctx)
+        except Exception as e:
+            self.alert("error", "regen_failed", f"重新回答失败：{e}")
+            return None, False
+        tier = card.get("tier") or "T2"
+        q = card.get("q") or text
+        with self.lock:
+            self.card_id += 1
+            cid = self.card_id
+        self._metric_card(cid, 0, tier, ttfc, total, q,
+                          sources=card.get("sources"),
+                          needs_verify=card.get("needs_verify"),
+                          flaw=card.get("flaw", ""))
+        card = dict(card)
+        card.update({"id": cid, "for": 0, "ttfc_ms": int(ttfc), "total_ms": int(total),
+                     "regenerated": True, "from_text": text, "note": note or ""})
+        self.hub.publish({"type": "card", "id": cid, "for": 0, "tier": tier,
+                          "q": q, "a": card.get("a", ""),
+                          "sources": card.get("sources", []),
+                          "needs_verify": card.get("needs_verify", False),
+                          "flaw": card.get("flaw", ""), "script": card.get("script", ""),
+                          "ttfc_ms": int(ttfc), "total_ms": int(total),
+                          "regenerated": True})
+        return card, True
+
+    def _metric_card(self, *a, **kw):
+        if self.metrics is None:
+            return
+        try:
+            self.metrics.card(*a, **kw)
+        except Exception:
+            pass
+
+    def mark_clicked(self, card_id):
+        hit = self.metrics.card_clicked(card_id) if self.metrics else False
+        self.hub.publish({"type": "clicked", "card_id": card_id, "known": hit})
+        return hit
+
+    # ---------- 话轮 ----------
+    def on_utterance(self, track, t0, t1, text, samples=None):
+        # 没在开会、也没在预检 → 这段音频不属于任何会话，直接丢弃
+        if not self.active and not self.preflight:
+            return
+        # 麦克风轨门控（三态：我 / 待确认 / 环境声）
+        # 短句相似度天然偏低（1.0s 段同一人只有 0.238），固定阈值会误杀本人，
+        # 所以低置信度只标「我（待确认）」，不硬判「环境声」（ADR-0026 §26.2）。
+        conf = "me"
+        sim = None
+        if track == "mic" and self.vp is not None and samples is not None:
+            conf, sim = self.vp.judge(samples)
+        speaker = "对方" if track == "sys" else SPEAKER[conf]
+        norm = "对方" if track == "sys" else ("环境声" if conf == "other" else "我")
+
+        owner = ""          # 单麦模式下的说话人簇标签（对方 A/B/C 或已命名的名字）
+        emit = False        # 这个片段是否该按"对方的提问"出卡
+        merge_id = None     # 出卡时更新哪张已有卡（同一人连续片段合成一张）
+        with self.lock:
+            self.utt_id += 1
+            uid = self.utt_id
+            # 单麦模式（声音不经过这台 Mac）：麦克风轨里"非我"的片段
+            # → 先聚类定标签，再发布，出卡放到锁外（不阻塞采集）
+            if track == "mic" and conf == "other" and self.mode == "single" and samples is not None:
+                owner, emit, merge_id = self._cluster_owner(uid, samples)
+                if owner:
+                    speaker = owner
+                    norm = "对方"
+            self.hub.publish({"type": "utterance", "id": uid, "track": track,
+                              "speaker": speaker, "is_me": bool(conf != "other"),
+                              "conf": conf, "owner": owner,
+                              "sim": (round(sim, 3) if sim is not None else None),
+                              "t0": round(t0, 2), "t1": round(t1, 2), "text": text})
+            ctx = [f"{h['speaker']}：{h['text']}" for h in self.history[-8:]]
+            self.history.append({"speaker": norm, "text": text, "t": round(t0, 2), "uid": uid})
+            # 环境声不进纪要正文（它不是会议内容）；待确认按「我」计入
+            if norm != "环境声":
+                self.lines.append(f"{norm}：{text}")
+                self._line_uids[uid] = len(self.lines) - 1
+            if track == "mic" and samples is not None:
+                self._keep_segment(uid, samples)
+            if track == "mic" and conf == "other" and self.mode != "single":
+                # 双轨模式下这些片段留给"隐式提炼"；单麦模式已由聚类直接处理
+                self.pending_other.append({"uid": uid, "t0": t0, "text": text,
+                                           "wall": time.time()})
+                self.pending_other = self.pending_other[-8:]
+
+        if emit:
+            self._emit_card(uid, label=owner or "对方", source="单麦·声纹聚类",
+                            merge_id=merge_id,
+                            extra="注意：这句话由声纹判定为对方说的（单麦模式，可能有误判）。"
+                                  "同一人连续说的几段请合并成一张卡回答。")
+
+        # 记录"哪条耳朵在听"（用于漏切模式检测）
+        now = time.time()
+        if track == "sys":
+            self.last_sys_voice = now
+        elif track == "mic" and conf == "other":
+            self.other_recent = [t for t in self.other_recent if now - t <= 60] + [now]
+            self._maybe_hint_single_mic(now)
+
+        # 我说的话：① 口头更正（"你刚才的问题是不是 X"）② 隐式提炼对方的问题
+        #            ③ 记到最近卡片（"你实际说"）
+        if track == "mic":
+            corr, sure = detect_correction(text)
+            if corr is not None:
+                self._apply_correction(corr, sure, text)
+            else:
+                # 隐式提炼只在双轨模式、且这句确实是"我"说的时触发
+                # （线索是「我的回答」，不是另一段别人的话）
+                if self.mode != "single" and conf == "me":
+                    self._maybe_infer(text, uid)
+                if self.last_card:
+                    self.hub.publish({"type": "mine", "card_id": self.last_card["id"],
+                                      "text": text})
+
+        # 注册中：累积我的声音做模板
+        if self.vp is not None and self.vp.enrolling and track == "mic" and samples is not None:
+            if self.vp.enroll_feed(samples, self.enroll_seconds) is not None:
+                self.hub.publish({"type": "enrolled", "ok": True,
+                                  "threshold": self.vp.threshold,
+                                  "profile": self._vp_profile_info(),
+                                  "profiles": self.vp.list_profiles(),
+                                  "quality": (self.vp.get_profile(self.vp.active_id) or {}).get("quality", {})})
+
+        if self.preflight or not self.active:
+            return
+        # 只有「对方」的话需要出卡
+        if track != "sys":
+            return
+        if len(text) < MIN_LEN_FOR_CARD or any(text.startswith(p) for p in SKIP_PREFIX):
+            self.metrics.missed(uid, t0, text, "too_short_or_noise")
+            return
+        if not self.enable_llm:
+            self.metrics.missed(uid, t0, text, "llm_disabled")
+            return
+        self.llm_q.put({"uid": uid, "text": text, "ctx": ctx, "t0": round(t0, 2)})
+
+    # ---------- LLM worker ----------
+    def _llm_worker(self):
+        while True:
+            item = self.llm_q.get()
+            try:
+                if item is None:
+                    return
+                glossary = self.terms.glossary() if self.terms else ""
+                prev_q = self.last_card.get("q") if self.last_card else ""
+                prep_ctx, prep_sources = ("", [])
+                if self.prep is not None:
+                    prep_ctx, prep_sources = self.prep.context(item["text"])
+                card, ttfc, total = llm.make_card(item["ctx"], item["text"], self.api_key,
+                                                  glossary=glossary, prev_question=prev_q,
+                                                  prep_ctx=prep_ctx,
+                                                  forced_sources=prep_sources)
+                tier = card.get("tier") or ""
+                q = card.get("q") or ""
+                if tier in ("T1a", "T1b", "T2") and q:
+                    with self.lock:
+                        self.card_id += 1
+                        cid = self.card_id
+                    # 合并：与上一张卡是同一个问题的两半 → 更新上一张卡，不新开半截卡
+                    merge_into = None
+                    if card.get("merge") and self.last_card:
+                        age = time.time() - self.last_card.get("ts", 0)
+                        if age < 45:
+                            merge_into = self.last_card["id"]
+                    if merge_into:
+                        cid = merge_into
+                        self.metrics.card(cid, item["uid"], tier, ttfc, total, q,
+                                         sources=card.get("sources"),
+                                         needs_verify=card.get("needs_verify"),
+                                         flaw=card.get("flaw", ""))
+                        self.hub.publish({
+                            "type": "card_update", "id": cid, "for": item["uid"], "tier": tier,
+                            "q": q, "a": card.get("a", ""),
+                            "sources": card.get("sources", []),
+                            "needs_verify": card.get("needs_verify", False),
+                            "flaw": card.get("flaw", ""), "script": card.get("script", ""),
+                            "ttfc_ms": int(ttfc), "total_ms": int(total),
+                            "merged": True,
+                        })
+                    else:
+                        self.metrics.card(cid, item["uid"], tier, ttfc, total, q,
+                                         sources=card.get("sources"),
+                                         needs_verify=card.get("needs_verify"),
+                                         flaw=card.get("flaw", ""))
+                        self.hub.publish({
+                            "type": "card", "id": cid, "for": item["uid"], "tier": tier,
+                            "q": q, "a": card.get("a", ""),
+                            "sources": card.get("sources", []),
+                            "needs_verify": card.get("needs_verify", False),
+                            "flaw": card.get("flaw", ""), "script": card.get("script", ""),
+                            "ttfc_ms": int(ttfc), "total_ms": int(total),
+                        })
+                    self.last_card = {"id": cid, "q": q, "ts": time.time()}
+                    self.card_for[item["uid"]] = cid
+                else:
+                    reason = "t3_not_need_me" if tier == "T3" else "llm_no_question"
+                    self.metrics.missed(item["uid"], item.get("t0", 0), item["text"], reason, tier)
+            except Exception as e:
+                self.metrics.missed(item.get("uid", 0), item.get("t0", 0), item.get("text", ""), "llm_error")
+                self.alert("error", "card_failed", f"应答卡生成失败：{e}")
+            finally:
+                self.llm_q.task_done()

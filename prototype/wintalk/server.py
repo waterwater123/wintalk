@@ -1,0 +1,253 @@
+"""HTTP + SSE + 控制端点。"""
+import json
+import queue
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from .hub import Hub
+
+UI_PATH = Path(__file__).resolve().parent.parent / "ui" / "index.html"
+
+
+def make_handler(hub: Hub, session, stop_flag):
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, *a):
+            pass
+
+        def _json(self, obj, code=200):
+            body = json.dumps(obj, ensure_ascii=False).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            try:
+                self._get()
+            except Exception as e:
+                self._json({"ok": False, "error": str(e)}, 500)
+
+        def _get(self):
+            if self.path in ("/", "/index.html"):
+                body = UI_PATH.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if self.path == "/events":
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Connection", "keep-alive")
+                self.end_headers()
+                q = hub.subscribe()
+                try:
+                    while not stop_flag.is_set():
+                        try:
+                            ev = q.get(timeout=1.0)
+                        except queue.Empty:
+                            self.wfile.write(b": keepalive\n\n")
+                            self.wfile.flush()
+                            continue
+                        self.wfile.write(("data: " + json.dumps(ev, ensure_ascii=False) + "\n\n").encode())
+                        self.wfile.flush()
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+                finally:
+                    hub.unsubscribe(q)
+                return
+            if self.path == "/state":
+                self._json({"state": session.state, "minimal": session.minimal,
+                            "cards": session.card_id, "utterances": len(session.history),
+                            "preflight": session.preflight,
+                            "levels": session.levels,
+                            "voiceprint_ready": bool(session.vp and session.vp.template is not None),
+                            "threshold": (session.vp.threshold if session.vp else None),
+                            "vp_stats": (session.vp.stats if session.vp else {}),
+                            "terms": len(session.terms.list()) if session.terms else 0,
+                            "mode": session.mode,
+                            "clusters": session.clusterer.snapshot(),
+                            "calibration": session.calibration()})
+                return
+            if self.path == "/prompts":
+                self._json(session.enroll_prompts())
+                return
+            if self.path == "/terms":
+                self._json({"terms": session.terms.list() if session.terms else [],
+                            "hits": session.terms.hits if session.terms else 0})
+                return
+            if self.path == "/voiceprints":
+                self._json(session.list_profiles())
+                return
+            if self.path == "/voices":
+                self._json(session.list_voices())
+                return
+            if self.path == "/prep":
+                pr = session.prep
+                self._json({
+                    "topic": pr.topic if pr else "",
+                    "notes": pr.notes if pr else "",
+                    "docs": [{"source": d["source"], "added": d.get("added", ""),
+                              "size": len(d["text"])} for d in (pr.docs if pr else [])],
+                    "vault": pr.vault if pr else "",
+                    "vault_count": len(pr.vault_docs) if pr else 0,
+                    "terms": session.terms.list() if session.terms else [],
+                })
+                return
+            if self.path == "/metrics":
+                self._json(session.metrics.session_stats())
+                return
+            self._json({"error": "not_found"}, 404)
+
+        def do_POST(self):
+            try:
+                self._post()
+            except Exception as e:
+                self._json({"ok": False, "error": str(e)}, 500)
+
+        def _post(self):
+            n = int(self.headers.get("Content-Length") or 0)
+            body = {}
+            if n:
+                try:
+                    body = json.loads(self.rfile.read(n).decode("utf-8"))
+                except Exception:
+                    body = {}
+            if self.path == "/preflight/start":
+                session.start_preflight()
+                self._json({"ok": True})
+                return
+            if self.path == "/preflight/stop":
+                session.end_preflight()
+                self._json({"ok": True})
+                return
+            if self.path == "/prompt/add":
+                ok = session.add_custom_prompt(body.get("text"))
+                self._json({"ok": ok})
+                return
+            if self.path == "/enroll":
+                ok = session.start_enroll(float(body.get("seconds") or 30),
+                                          profile_id=body.get("profile_id"),
+                                          name=body.get("name"),
+                                          append=bool(body.get("append", True)))
+                self._json({"ok": ok, "profiles": session.list_profiles()})
+                return
+            if self.path == "/prep/topic":
+                pr = session.prep
+                if pr:
+                    pr.set_topic(body.get("topic") or "")
+                self._json({"ok": True})
+                return
+            if self.path == "/prep/notes":
+                pr = session.prep
+                if pr:
+                    pr.set_notes(body.get("text") or "")
+                self._json({"ok": True})
+                return
+            if self.path == "/prep/doc":
+                pr = session.prep
+                ok = pr.add_doc(body.get("source") or "粘贴材料", body.get("text") or "") if pr else False
+                self._json({"ok": ok})
+                return
+            if self.path == "/prep/doc/remove":
+                pr = session.prep
+                ok = pr.remove_doc(body.get("source")) if pr else False
+                self._json({"ok": ok})
+                return
+            if self.path == "/prep/vault":
+                pr = session.prep
+                if not pr:
+                    self._json({"ok": False, "error": "会前准备未初始化"})
+                    return
+                n, err = pr.index_vault(body.get("path") or "")
+                self._json({"ok": not err, "count": n, "error": err,
+                            "vault": pr.vault})
+                return
+            if self.path == "/prep/terms":
+                pr = session.prep
+                ok = pr.add_terms(body.get("text")) if pr else False
+                self._json({"ok": ok, "terms": session.terms.list() if session.terms else []})
+                return
+            if self.path == "/voiceprint/new":
+                pid = session.new_profile(body.get("name"))
+                self._json({"ok": bool(pid), "id": pid, "profiles": session.list_profiles()})
+                return
+            if self.path == "/voiceprint/select":
+                ok = session.select_profile(body.get("id"))
+                self._json({"ok": ok, "profiles": session.list_profiles()})
+                return
+            if self.path == "/voiceprint/delete":
+                ok = session.delete_profile(body.get("id"))
+                self._json({"ok": ok, "profiles": session.list_profiles()})
+                return
+            if self.path == "/voiceprint/rename":
+                ok = session.rename_profile(body.get("id"), body.get("name"))
+                self._json({"ok": ok, "profiles": session.list_profiles()})
+                return
+            if self.path == "/terms/add":
+                ok = session.terms.add(body.get("text")) if session.terms else False
+                self._json({"ok": ok, "terms": session.terms.list() if session.terms else []})
+                return
+            if self.path == "/terms/remove":
+                ok = session.terms.remove(body.get("text")) if session.terms else False
+                self._json({"ok": ok, "terms": session.terms.list() if session.terms else []})
+                return
+            if self.path == "/mode":
+                mode = session.set_mode(body.get("mode") or "dual")
+                self._json({"ok": True, "mode": mode})
+                return
+            if self.path == "/voice/name":
+                ok = session.name_voice(body.get("id"), body.get("name"))
+                self._json({"ok": ok, "voices": session.list_voices()})
+                return
+            if self.path == "/voice/forget":
+                ok = session.forget_voice(body.get("name"))
+                self._json({"ok": ok})
+                return
+            if self.path == "/utterance/card":
+                ok = session.make_card_from_utterance(body.get("id"))
+                self._json({"ok": ok})
+                return
+            if self.path == "/utterance/text":
+                ok = session.fix_utterance_text(body.get("id"), body.get("text"))
+                self._json({"ok": ok})
+                return
+            if self.path == "/utterance/fix":
+                ok = session.fix_attribution(body.get("id"), bool(body.get("is_me")))
+                self._json({"ok": True, "applied": ok})
+                return
+            if self.path == "/card/regenerate":
+                card, ok = session.regenerate(body.get("text"), body.get("note") or "")
+                self._json({"ok": ok, "card": card})
+                return
+            if self.path == "/stop":
+                session.stop()
+                self._json({"ok": True})
+                return
+            if self.path == "/start":
+                session.start()
+                self._json({"ok": True})
+                return
+            if self.path == "/click":
+                hit = session.mark_clicked(body.get("card_id"))
+                self._json({"ok": True, "known": hit})
+                return
+            if self.path == "/minimal":
+                session.set_minimal(bool(body.get("on")))
+                self._json({"ok": True, "on": session.minimal})
+                return
+            self._json({"error": "not_found"}, 404)
+
+    return Handler
+
+
+def serve(hub, session, stop_flag, port):
+    handler = make_handler(hub, session, stop_flag)
+    srv = ThreadingHTTPServer(("127.0.0.1", port), handler)
+    srv.daemon_threads = True
+    return srv
