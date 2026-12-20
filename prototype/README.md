@@ -21,12 +21,14 @@ prototype/
     asr.py                # VAD(silero) + 流式 ASR(paraformer)，全本地
     llm.py                # DeepSeek 调用 + 应答卡解析 + 事实/策略分离
     metrics.py            # 埋点（只落文本，不落音频）
+    eval.py               # 离线评测：覆盖率 / 漏报成因 / 误触 / 档位 / 证据合规 / 延迟 / 归属 FAR-FRR
     hub.py                # 事件总线
   swift/
     capture.swift         # 采集助手：CoreAudio Process Tap(系统音频) + AVAudioEngine(麦克风) → NDJSON
     capture               # 编译产物（不入库）
     probes/               # 调试用探针（源码入库，二进制不入库）
   ui/index.html           # 双栏界面（单文件、零构建）
+  eval/                   # 评测夹具：合成样例，零依赖可直接跑（不含任何真实内容）
   out/                    # 运行产物：metrics-<sid>.jsonl / summary-<sid>.json（不入库）
 ```
 
@@ -71,6 +73,43 @@ python -m wintalk.cli --source replay --file sample.wav --speed 10
 
 单麦模式实测（真实录音 189 段）：出卡精确率 100%、对方提问覆盖 97.3%、首次出卡零额外延迟。
 代价：约 20% 漏卡风险，卡片上必须标"归属=声纹判定"。
+
+## 离线评测
+
+`wintalk/eval.py` 只读现有产物（`metrics-<sid>.jsonl` + `<sid>.meta.json`），**不改采集代码**。
+它的第一个用途，是把上面那句「约 20% 漏卡」**拆成因**——漏在门控判错（`t3_not_need_me`）、
+VAD 切碎（`too_short_or_noise`）还是链路失败（`llm_error`），三者修法完全不同，混在一个总数里没法定位。
+
+```bash
+cd prototype
+
+# 1. 先看输出长什么样（用合成夹具，纯标准库，不需要模型）
+python -m wintalk.eval --metrics eval/sample.metrics.jsonl \
+  --labels eval/sample.labels.json --meta eval/sample.meta.json \
+  --utterances eval/sample.utterances.ndjson
+
+# 2. 校验计算逻辑本身
+python -m wintalk.eval --selftest
+
+# 3. 给自己那场会做标注：先生成骨架，再逐句填 needs_response / tier / is_me
+python -m wintalk.eval --meta ~/.wintalk/last_session/<sid>.meta.json --template > labels.json
+
+# 4. 出报告；--format json 存成基线，改动前后直接 diff
+python -m wintalk.eval --metrics out/metrics-<sid>.jsonl \
+  --labels labels.json --meta ~/.wintalk/last_session/<sid>.meta.json
+```
+
+指标口径对齐 ADR-0011 §11.6：**覆盖 / 时效 / 正确，不用采纳率**。
+ADR-0004 的「反驳必须带逐字证据」在这里是可机器判定的：凡 `has_flaw=true` 的卡都必须有
+非空 `sources`，否则计入违规。ADR-0002 的 `[方括号]` 规则**判不了**——埋点没存答案正文，
+要覆盖它得先让 `metrics.py` 记一句 answer 摘要。
+
+**标注文件不要入库**：真实现场的标注含人名与对话原文。放 `out/`（已在 `.gitignore`）
+或 `~/.wintalk/` 下，仓库里只留合成夹具。
+
+按段长分桶（复现 `docs/benchmarks/2026-12-19-real-recording.md` §8.4 那张表）需要每段的
+`t0/t1`，而 `metrics.py` 现在不记段长——所以要额外抓一份 hub 的 utterance 事件 NDJSON
+喂给 `--utterances`。没有它，其余指标照常输出。
 
 ## v0.2 相比 v0.1 补了什么
 

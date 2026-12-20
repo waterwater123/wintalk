@@ -1,0 +1,40 @@
+{
+ "session_id": "synthetic",
+ "utterances": [
+  {
+   "utt_id": 2,
+   "needs_response": true,
+   "tier": "T1a",
+   "is_me": false
+  },
+  {
+   "utt_id": 4,
+   "needs_response": true,
+   "tier": "T1a",
+   "is_me": false
+  },
+  {
+   "utt_id": 5,
+   "needs_response": true,
+   "tier": "T1a",
+   "is_me": false,
+   "verify_expected": true
+  },
+  {
+   "utt_id": 6,
+   "needs_response": true,
+   "tier": "T2",
+   "is_me": false
+  },
+  {
+   "utt_id": 7,
+   "needs_response": false,
+   "tier": "T3",
+   "is_me": true
+  },
+  {
+   "utt_id": 8,
+   "needs_response": null
+  }
+ ]
+}

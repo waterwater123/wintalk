@@ -1,0 +1,5 @@
+{"kind": "card", "card_id": "c1", "utt_id": 2, "tier": "T1a", "ttfc_ms": 1100, "total_ms": 2100, "question": "G1 和 CMS 有什么区别？", "sources": ["S1"], "needs_verify": false, "has_flaw": true}
+{"kind": "card", "card_id": "c2", "utt_id": 5, "tier": "T2", "ttfc_ms": 1900, "total_ms": 2600, "question": "这个方案多久能落地？", "sources": [], "needs_verify": true, "has_flaw": true}
+{"kind": "card", "card_id": "c3", "utt_id": 7, "tier": "T1b", "ttfc_ms": 800, "total_ms": 1500, "question": "你们和竞品比强在哪？", "sources": ["S2"], "needs_verify": false, "has_flaw": false}
+{"kind": "missed", "utt_id": 4, "t0": 12.0, "text": "那第三问呢？", "reason": "t3_not_need_me", "tier": "T3"}
+{"kind": "missed", "utt_id": 6, "t0": 20.0, "text": "还有分页这块", "reason": "too_short_or_noise", "tier": ""}
