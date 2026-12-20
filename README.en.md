@@ -58,7 +58,7 @@ pip install -r prototype/requirements.txt
 
 Tested environment: Python 3.11.14 on macOS (Apple Silicon); versions are pinned in `requirements.txt`.
 `modelscope / torch / torchaudio` are only used by the voiceprint path — skip them if you do not need speaker attribution, and start with `--no-voiceprint`.
-> `torch` does not install cleanly into a fresh venv on macOS arm64 (`Xbyak::Error`). The voiceprint path can use sherpa-onnx's bundled CAM++ ONNX weights instead — see `docs/adr/0018` §18.8.
+> Two gotchas in the voiceprint dependencies: `torch` and `torchaudio` must match (`torchaudio` is frozen at 2.11.1 → `torch==2.11.0`), and `modelscope` 1.40.3 does not declare its `addict` dependency. `requirements.txt` now pins a working combination — see `docs/adr/0018` §18.8.
 
 **2. Get the ASR models** (about 1 GB, not committed)
 
@@ -153,7 +153,7 @@ post-meeting minutes + missed-cue checklist
 - **Network required:** answer cards are unavailable offline (transcription and attribution stay local).
 - **Single-mic mode depends on the voiceprint:** in testing roughly **20% of the other side's questions are missed**, and those cards are labelled "attribution = voiceprint verdict". That figure comes from **one meeting with one female counterpart**; measured against a human transcript, segment length turns out to dominate (two windows of the same 1-second utterance only reach 0.44 similarity, 5 seconds reaches 0.90), and the enrollment template must be recorded with **the same microphone you actually speak into, in the same room** — a different channel drops the discrimination margin from 0.33 to 0.05 (see `docs/adr/0018`).
 - **ASR character agreement is about 83%**, measured against a human transcript of the same meeting. Term-list correction and the `[square brackets]` marking are largely patching that upstream gap.
-- **A fresh install is currently broken:** the pinned `torch==2.16.0` crashes on import under macOS arm64 (`Xbyak::Error`). The voiceprint path can use sherpa-onnx's bundled CAM++ ONNX weights instead (see `docs/adr/0018` §18.8).
+- **The voiceprint dependencies must be version-matched:** `torchaudio` is frozen at 2.11.1 and requires `torch==2.11.0` (**there is no 2.11.1**); a torch/torchaudio version mismatch is a C++ ABI mismatch, which shows up as `Xbyak::Error` and an abort inside `libtorch_cpu` on `import torch`. `requirements.txt` now pins a working combination.
 - **No ASR-side hotword biasing yet:** the current streaming model does not support context biasing, so it is replaced by local term-list correction plus injecting the terms into the answer model.
 - **No local fallback answer model:** the local-LLM path measured as feasible but is not wired in.
 - **Knowledge-base retrieval is keyword scoring**, not vector search.

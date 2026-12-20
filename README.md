@@ -57,7 +57,7 @@ pip install -r prototype/requirements.txt
 
 实测环境是 Python 3.11.14 / macOS（Apple Silicon），版本已钉在 `requirements.txt` 里。
 其中 `modelscope / torch / torchaudio` 只被声纹用到——不需要说话人归属时可以不装，启动加 `--no-voiceprint`。
-> `torch` 在 macOS arm64 的全新 venv 里装不起来（`Xbyak::Error`），声纹部分可改用 sherpa-onnx 自带的 CAM++ ONNX 权重，详见 `docs/adr/0018` §18.8。
+> 声纹依赖有两个坑：`torch` 与 `torchaudio` 必须同版本（`torchaudio` 冻结在 2.11.1 → 对应 `torch==2.11.0`），以及 `modelscope` 1.40.3 没声明 `addict` 这个传递依赖。`requirements.txt` 已按可用的组合钉死，详见 `docs/adr/0018` §18.8。
 
 **2. 准备 ASR 模型**（约 1 GB，不入库）
 
@@ -152,7 +152,7 @@ VAD 切分 → 流式 ASR（本地 paraformer 中英双语）
 - **必须有网**：断网时应答卡不可用（转写与归属仍在本地）。
 - **单麦模式依赖声纹**：实测约 **20% 的对方提问会被漏掉**，卡片会标注「归属=声纹判定」。该数字来自**一场会、一个女声对手**；实测显示段长是决定性因素（1 秒段的 embedding 两窗相似度仅 0.44，5 秒段 0.90），且声纹注册必须用**开会时说话的那支麦、同一房间**——换通道会把判别裕度从 0.33 降到 0.05（见 `docs/adr/0018`）。
 - **ASR 字符级一致率约 83%**：与同一场会的人工转写对齐实测（切分改到 5 秒后 82.7%）。术语表纠错与 `[方括号]` 标记，本质上是在补这个上游的洞。
-- **全新安装目前是断的**：`requirements.txt` 钉的 `torch==2.16.0` 在 macOS arm64 上 `import torch` 即崩（`Xbyak::Error`）；声纹可改用 sherpa-onnx 自带的 CAM++ ONNX 权重绕过（见 `docs/adr/0018` §18.8）。
+- **声纹依赖必须版本对齐**：`torchaudio` 已冻结在 2.11.1，它要求 `torch==2.11.0`（**没有 2.11.1 这个版本号**）；torch 与 torchaudio 跨版本 = C++ ABI 不匹配，症状是 `import torch` 时在 `libtorch_cpu` 抛 `Xbyak::Error` 直接 abort。`requirements.txt` 已钉成可用的组合。
 - **ASR 侧热词偏置未接入**：当前流式模型不支持上下文偏置，改用"术语表本地纠错 + 把术语注入答案模型"替代。
 - **无本地答案模型兜底**：本地大模型路线已实测可行但未接入。
 - **知识库检索是关键词打分**，不是向量检索。

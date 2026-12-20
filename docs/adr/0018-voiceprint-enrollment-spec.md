@@ -117,8 +117,12 @@ if s_other is not None and s_other > s_me + 0.03:
 **脚本与音频均不入库**（涉及真实会议内容）。仓库内 `prototype/wintalk/voiceprint.py`
 是等价能力，可用 `--source replay --file <你的音频>` 自行复现。
 
-**环境坑**：`requirements.txt` 钉的 `torch==2.16.0` 在本机（macOS arm64，Python 3.13 与 3.11
-均试过）**全新 venv 里 `import torch` 即崩**（`Xbyak::Error`）。
-本次测量因此改用 sherpa-onnx 自带的 CAM++ ONNX 权重
-（`3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced`，与 modelscope 缓存的同一权重）。
-⇒ 「照 README 全新安装」这条路目前是断的，需要单独修（换 torch 版本，或注明必须用既有环境）。
+**环境坑（已修）**：原 `requirements.txt` 钉的是 `torch==2.16.0` + `torchaudio==2.11.1` ——
+**跨了 5 个小版本，C++ ABI 不匹配**，全新 venv 里 `import torch` 会在 `libtorch_cpu` 抛
+`Xbyak::Error` 然后直接 abort（症状离根因很远，容易误判成"arm64 不支持 torch"）。
+根因：`torchaudio` 已**冻结在 2.11.1**，它要求的是 `torch==2.11.0`——
+**根本没有 2.11.1 这个版本号**。已改为 `torch==2.11.0` + `torchaudio==2.11.1`，并补上
+`modelscope` 1.40.3 未声明的传递依赖 `addict`。
+⇒ 顺带一提：本节 §18.6 的数字最初是用 sherpa-onnx 自带的 CAM++ ONNX 权重测的
+（`3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced`，与 modelscope 缓存同一权重），
+绕开了 torch；改用 modelscope 路径后仓库自带的 `Voiceprint()` 可正常初始化，结论不变。

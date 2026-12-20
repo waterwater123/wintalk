@@ -1,4 +1,4 @@
-# 实测环境：Python 3.11.14 · macOS (Apple Silicon)
+# 实测环境：Python 3.11.14 与 3.13.2 · macOS (Apple Silicon)（两版均已验证）
 # 转写 + VAD
 numpy==2.4.6
 # macOS 的 python.org 安装包默认信任库为空，云端调用要靠它做 TLS 校验
@@ -7,6 +7,13 @@ sherpa-onnx==2.0.4
 
 # 仅「说话人归属」需要（CAM++ 声纹）。
 # 不需要归属判定时可不装，启动加 --no-voiceprint。
+#
+# 版本必须对齐：torchaudio 已冻结在 2.11.1，它要求的是 torch==2.11.0
+# （注意没有 2.11.1 这个版本号）。torch 与 torchaudio 跨版本 = C++ ABI 不匹配，
+# 症状是 import torch 时在 libtorch_cpu 里抛 Xbyak::Error 然后直接 abort。
+# 2026-12-20 实测：torch 2.16.0 + torchaudio 2.11.1 → 崩；2.11.0 + 2.11.1 → 正常。
 modelscope==1.40.3
-torch==2.16.0
+torch==2.11.0
 torchaudio==2.11.1
+# modelscope 1.40.3 未声明这个传递依赖，缺它会在 import modelscope 时直接报错
+addict==2.4.0
