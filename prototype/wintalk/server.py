@@ -209,6 +209,11 @@ def make_handler(hub: Hub, session, stop_flag):
                 ok = session.forget_voice(body.get("name"))
                 self._json({"ok": ok})
                 return
+            if self.path == "/utterance/label":
+                ok = session.mark_label(body.get("id"), bool(body.get("needs_response")),
+                                        body.get("text") or "", body.get("cue") or "")
+                self._json({"ok": ok})
+                return
             if self.path == "/utterance/card":
                 ok = session.make_card_from_utterance(body.get("id"))
                 self._json({"ok": ok})

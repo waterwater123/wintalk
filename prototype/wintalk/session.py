@@ -745,6 +745,13 @@ class Session:
         except Exception:
             pass
 
+    def mark_label(self, uid, needs_response, text="", cue=""):
+        """左栏一键标注：这句需不需要我回应。"""
+        if self.metrics:
+            self.metrics.label(int(uid), bool(needs_response), text=text, cue=cue)
+            return True
+        return False
+
     def mark_clicked(self, card_id):
         hit = self.metrics.card_clicked(card_id) if self.metrics else False
         self.hub.publish({"type": "clicked", "card_id": card_id, "known": hit})

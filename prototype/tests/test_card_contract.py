@@ -62,5 +62,25 @@ class TestPromptContract(unittest.TestCase):
         self.assertIn("使用者会自己换说法", llm.CARD_SYS)
 
 
+class TestLabelRecord(unittest.TestCase):
+    """左栏一键标注必须真的落盘——它是评测集的唯一来源。"""
+
+    def test_label_is_written(self):
+        import json, pathlib, tempfile
+        from wintalk.metrics import Metrics
+        d = pathlib.Path(tempfile.mkdtemp())
+        m = Metrics(d, "t-label")
+        m.label(7, False, cue="什么", text="这个到底什么时候能好")
+        m.label(9, True)
+        stats = m.finish()
+        rows = [json.loads(x) for x in (d / "metrics-t-label.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
+        lab = [r for r in rows if r["kind"] == "label"]
+        self.assertEqual(len(lab), 2)
+        self.assertFalse(lab[0]["needs_response"])
+        self.assertEqual(lab[0]["cue"], "什么")
+        self.assertTrue(lab[1]["needs_response"])
+        self.assertEqual(stats["labeled"], 2)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

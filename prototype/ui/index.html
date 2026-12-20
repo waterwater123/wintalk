@@ -77,6 +77,11 @@
   .card .meta{margin-left:auto;color:var(--dim);font-size:11px}
   .card .q{font-weight:600;margin-bottom:6px}
   .row{display:flex;gap:6px;font-size:13px}
+  .utt .ans,.utt .noq{cursor:pointer;font-size:11px;line-height:16px;padding:0 5px;
+            margin-right:4px;border-radius:4px;border:1px solid var(--mine);color:var(--mine)}
+  .utt .noq{border-color:#64748b;color:#94a3b8}
+  .utt .ans:hover{background:rgba(251,191,36,.15)}
+  .utt .noq.done{opacity:.35;pointer-events:none}
   .utt .cue{color:#fbbf24;font-weight:700;margin-right:4px;cursor:help;
            border:1px solid rgba(251,191,36,.45);border-radius:4px;
            padding:0 4px;font-size:11px;line-height:16px}
@@ -318,8 +323,11 @@ function addUtterance(ev){
   if(nLeft===0) left.innerHTML='';
   const div=document.createElement('div');div.className='utt';div.id='u'+ev.id;
   const label = (ev.track==='mic' && ev.conf==='other') ? '疑似对方' : ev.speaker;
-  const cueMark = ev.cue ? `<span class="cue" title="疑似提问（线索：${esc(ev.cue)}）— 选中这句话再点「重新回答」就能拿答案">？</span>` : '';
-  div.innerHTML=`<span class="t">${fmt(ev.t0||0)}</span><span class="who ${whoClass(ev)}">${esc(label)}</span>${cueMark}<span class="txt"></span>`;
+  const cueMark = ev.cue ? `<span class="cue" title="疑似提问（线索：${esc(ev.cue)}）">？</span>` : '';
+  const acts = (ev.track==='sys')
+    ? `<span class="ans" title="按这句要一张应答卡">答</span><span class="noq" title="这句不用我回应（记为一条标注，攒评测集用）">不用</span>`
+    : '';
+  div.innerHTML=`<span class="t">${fmt(ev.t0||0)}</span><span class="who ${whoClass(ev)}">${esc(label)}</span>${cueMark}${acts}<span class="txt"></span>`;
   div.querySelector('.txt').textContent=ev.text;
   const badge=div.querySelector('.who');
   if(ev.track==='mic'){
@@ -329,6 +337,13 @@ function addUtterance(ev){
     const tx=div.querySelector('.txt');
     tx.title='点一下改这句话（转写错了就改）';
     tx.onclick=()=>askEditText(ev.id,tx.textContent,tx);
+  }
+  if(acts){
+    const ab=div.querySelector('.ans'), nb=div.querySelector('.noq');
+    ab.onclick=(e)=>{e.stopPropagation();post2('/utterance/card',{id:ev.id}).then(()=>toast('已按这句出卡'));};
+    nb.onclick=(e)=>{e.stopPropagation();
+      post2('/utterance/label',{id:ev.id,needs_response:false,text:ev.text||'',cue:ev.cue||''})
+        .then(()=>{nb.classList.add('done');toast('已记为「不用回应」');});};
   }
   left.appendChild(div);nLeft++;document.getElementById('cnt-left').textContent=nLeft+' 条';
   left.scrollTop=left.scrollHeight;

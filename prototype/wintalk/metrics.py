@@ -21,6 +21,7 @@ class Metrics:
         self.cards = []          # 每张卡
         self.gate_recs = []      # 每次门控判定
         self.rescues = []        # 人工救回（含被门控跳过后又救回的）
+        self.labels = []         # 左栏一键标注的真值（对输入本身的判定，不是卡片采纳度）
         self.missed_recs = []    # 每句没出卡（方法名是 missed()，别撞名）
         self.alerts = []         # 失败可见性事件
         self.counters = {"frames_dropped": 0, "disconnects": 0, "track_restarts": 0}
@@ -73,6 +74,17 @@ class Metrics:
         self.rescues.append(rec)
         self._w(rec)
 
+    def label(self, utt_id, needs_response, cue="", text=""):
+        """人工在左栏点「答 / 不是问题」= 一条真值标注。
+
+        这不是"卡片有没有被采纳"（ADR-0011 明令不测那个），而是**对输入本身的判定**：
+        这句到底需不需要你回应。开会时顺手点一下就攒下评测集，不用事后补标。
+        """
+        rec = {"kind": "label", "utt_id": int(utt_id), "needs_response": bool(needs_response),
+               "cue": cue, "text": (text or "")[:200]}
+        self.labels.append(rec)
+        self._w(rec)
+
     def alert(self, level, code, text):
         rec = {"kind": "alert", "level": level, "code": code, "text": text[:300]}
         self.alerts.append(rec)
@@ -95,6 +107,7 @@ class Metrics:
             "by_tier": {t: sum(1 for c in self.cards if c["tier"] == t)
                         for t in sorted({c["tier"] for c in self.cards})},
             "ttfc_ms": {"p50": pct(ttfc, 0.5), "p95": pct(ttfc, 0.95), "max": ttfc[-1] if ttfc else 0},
+            "labeled": len(self.labels),
             "rescued": len(self.rescues),
             "rescued_after_gate": sum(1 for r in self.rescues if r["was_gated"]),
             "gate": {"calls": len(self.gate_recs),

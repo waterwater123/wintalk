@@ -66,6 +66,16 @@ class TestStructureHint(unittest.TestCase):
         self.assertIn("ev.cue", html)
         self.assertIn('class="cue"', html)
 
+    def test_one_click_label_path_exists(self):
+        """左栏必须有一键「答 / 不用」，且「不用」要真的写进埋点——它顺带攒评测集。"""
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        html = open(os.path.join(root, "ui", "index.html"), encoding="utf-8").read()
+        srv = open(os.path.join(root, "wintalk", "server.py"), encoding="utf-8").read()
+        met = open(os.path.join(root, "wintalk", "metrics.py"), encoding="utf-8").read()
+        self.assertIn("/utterance/label", html)
+        self.assertIn("/utterance/label", srv)
+        self.assertIn('kind": "label', met)
+
     def test_no_hint_returns_empty(self):
         self.assertEqual(structure_hint(["对方：随便"], "我们下周再约时间讨论这件事"), "")
 
