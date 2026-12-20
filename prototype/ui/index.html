@@ -78,6 +78,7 @@
   .card .q{font-weight:600;margin-bottom:6px}
   .row{display:flex;gap:6px;font-size:13px}
   .row .k{color:var(--dim);white-space:nowrap;min-width:52px}
+  .v.stance{font-weight:600;color:#fbbf24}
   .row .v{flex:1}
   .flaw{color:#fca5a5}
   .src{font-size:11px;color:#7dd3fc;margin-top:4px}
@@ -155,7 +156,7 @@
   </section>
   <div class="splitter" id="splitter" title="拖动调整左右宽度；双击恢复 50/50"></div>
   <section class="col right">
-    <div class="colhead"><span class="rtitle">应答卡 · 建议答案 / 漏洞 + 话术</span><span id="cnt-right">0 张</span></div>
+    <div class="colhead"><span class="rtitle">应答卡 · 要点 / 漏洞 + 话术</span><span id="cnt-right">0 张</span></div>
     <div class="list" id="right"><div class="empty">等待问题…</div></div>
   </section>
 </main>
@@ -386,7 +387,8 @@ function renderCard(div,ev){
   if(ev.merged) h+=`<span class="badge" style="background:rgba(59,130,246,.2);color:#93c5fd">已合并</span>`;
   if(ev.regenerated) h+=`<span class="badge" style="background:rgba(236,72,153,.18);color:#f9a8d4">重答</span>`;
   h+=`<span class="meta">首字 ${Math.round(ev.ttfc_ms||0)}ms · 共 ${Math.round(ev.total_ms||0)}ms</span></div><div class="q"></div>`;
-  if(ev.a) h+=`<div class="row"><span class="k">建议答案</span><span class="v a"></span></div>`;
+  if(ev.stance) h+=`<div class="row"><span class="k">判断</span><span class="v stance"></span></div>`;
+  if(ev.a) h+=`<div class="row"><span class="k">应答要点</span><span class="v a"></span></div>`;
   if(ev.flaw) h+=`<div class="row"><span class="k">漏洞</span><span class="v flaw"></span></div>`;
   if(ev.script) h+=`<div class="row"><span class="k">话术</span><span class="v script"></span></div>`;
   if(ev.sources&&ev.sources.length) h+=`<div class="src">来源：${esc(ev.sources.join('、'))}</div>`;
@@ -397,6 +399,7 @@ function renderCard(div,ev){
   if(ev.owner_src) h+=`<div class="src" style="color:#fbbf24">提问人：${esc(ev.owner)}（${esc(ev.owner_src)}，可能误判）</div>`;
   div.innerHTML=h;
   div.querySelector('.q').textContent=ev.q||'';
+  if(ev.stance) div.querySelector('.stance').textContent=ev.stance;
   if(ev.a) div.querySelector('.a').textContent=ev.a;
   if(ev.flaw) div.querySelector('.flaw').textContent=ev.flaw;
   if(ev.script) div.querySelector('.script').textContent=ev.script;

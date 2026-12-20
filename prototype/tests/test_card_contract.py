@@ -49,6 +49,18 @@ class TestPromptContract(unittest.TestCase):
     def test_t3_requires_no_flaw_found(self):
         self.assertIn("挑不出漏洞", llm.CARD_SYS)
 
+    def test_stance_is_required_first(self):
+        """卡片第一优先级是给判断/倾向，不是逐字稿——使用者要的是"该往哪边走"。"""
+        self.assertIn('"stance"', llm.CARD_SYS)
+        self.assertIn("必须先给", llm.CARD_SYS)
+
+    def test_answer_targets_points_not_a_verbatim_script(self):
+        """卡片是建议：使用者会自己换词，所以 answer 的目标是"要点"而不是"逐字稿"。
+        注意：这只约束通用应答字段；ADR-0015/0017 的「自述档案」仍然要求可照读，
+        那是刻意设计，不受本条约束。"""
+        self.assertNotIn("可直接照读", llm.CARD_SYS)
+        self.assertIn("使用者会自己换说法", llm.CARD_SYS)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

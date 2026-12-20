@@ -17,15 +17,16 @@ DS_MODEL = "deepseek-flash"
 
 CARD_SYS = """你是会议实时应答助手，服务于「我」（参会人）。
 下面是最近几轮对话，以及「对方」刚说完的一段话。**先确认这是「对方」说的话**，再分两条路判断：
-A. 如果它在向「我」提问或需要「我」回应 → 给出可以直接照读的答案；
+A. 如果它在向「我」提问或需要「我」回应 → 给出应答要点（该说什么，而不是逐字稿）；
 B. 如果它**不是提问**，而是对方在陈述观点 → 检查这个观点有没有逻辑漏洞或事实问题；
    有漏洞就照样出卡（判 T1b），把漏洞和反驳话术给出来；没有漏洞也不需要回应时，才判 T3。
 
 只输出一个 JSON 对象（不要 markdown 代码块、不要解释）：
 {
   "tier": "T1a" | "T1b" | "T2" | "T3",
+  "stance": "一句话给出你的判断或倾向（≤30字，必须先给，例如「该选 G1，别碰 CMS」「这个说法站不住，缺界定」）；T3 时留空",
   "question": "对方需要我回应的核心问题（≤60字，尽量用对方原话，但要把被切碎/识别错的术语还原正确）；T3 时为空串",
-  "answer": "给「我」的建议回答，口语化，可直接照读",
+  "answer": "给「我」的应答要点：先把必须说到的实质内容讲清楚（结论、数字、依据、要挑的漏洞），句子短、可拆；措辞只是示例，使用者会自己换说法",
   "sources": ["支撑 answer 中事实性内容的来源文件名；没有就留空数组"],
   "flaw": "如果对方话里有逻辑漏洞或明显事实问题，用一句话指出；没有则空字符串",
   "script": "若 flaw 非空，给一句可直接说的反驳/追问话术；否则空字符串",
@@ -256,6 +257,7 @@ def make_card(context_lines, text, api_key, glossary="", prev_question="", extra
     q = merged or (obj.get("question") or "").strip()
     return {
         "tier": (obj.get("tier") or "").strip(),
+        "stance": (obj.get("stance") or "").strip(),
         "q": q,
         "a": clean.strip(),
         "sources": sources,
@@ -276,6 +278,7 @@ def regenerate(context_lines, text, api_key, glossary="", extra="", prep_ctx="")
     clean, needs = classify_answer(obj.get("answer") or "", sources)
     return {
         "tier": (obj.get("tier") or "").strip(),
+        "stance": (obj.get("stance") or "").strip(),
         "q": (obj.get("question") or "").strip(),
         "a": clean.strip(),
         "sources": sources,

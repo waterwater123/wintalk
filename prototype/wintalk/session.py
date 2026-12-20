@@ -509,7 +509,7 @@ class Session:
                           sources=card.get("sources"),
                           needs_verify=card.get("needs_verify"),
                           flaw=card.get("flaw", ""))
-        self.hub.publish({"type": "card", "id": cid, "for": target["uid"], "tier": tier,
+        self.hub.publish({"type": "card", "id": cid, "for": target["uid"], "tier": tier, "stance": card.get("stance", ""),
                           "q": q, "a": card.get("a", ""),
                           "sources": card.get("sources", []),
                           "needs_verify": card.get("needs_verify", False),
@@ -561,7 +561,7 @@ class Session:
                           needs_verify=card.get("needs_verify"),
                           flaw=card.get("flaw", ""))
         etype = "card_update" if merge_id else "card"
-        self.hub.publish({"type": etype, "id": cid, "for": uid, "tier": tier,
+        self.hub.publish({"type": etype, "id": cid, "for": uid, "tier": tier, "stance": card.get("stance", ""),
                           "q": q, "a": card.get("a", ""),
                           "sources": card.get("sources", []),
                           "needs_verify": card.get("needs_verify", False),
@@ -646,7 +646,7 @@ class Session:
             self.hub.publish({"type": "utterance_fix", "id": last["uid"],
                               "speaker": "对方（你已确认）", "text": corr})
             self.pending_other = [x for x in self.pending_other if x["uid"] != last["uid"]]
-        self.hub.publish({"type": "card_update", "id": cid, "for": 0, "tier": tier,
+        self.hub.publish({"type": "card_update", "id": cid, "for": 0, "tier": tier, "stance": card.get("stance", ""),
                           "q": q, "a": card.get("a", ""),
                           "sources": card.get("sources", []),
                           "needs_verify": card.get("needs_verify", False),
@@ -685,7 +685,7 @@ class Session:
                           sources=card.get("sources"),
                           needs_verify=card.get("needs_verify"),
                           flaw=card.get("flaw", ""))
-        self.hub.publish({"type": "card", "id": cid, "for": int(uid), "tier": tier,
+        self.hub.publish({"type": "card", "id": cid, "for": int(uid), "tier": tier, "stance": card.get("stance", ""),
                           "q": q, "a": card.get("a", ""),
                           "sources": card.get("sources", []),
                           "needs_verify": card.get("needs_verify", False),
@@ -728,7 +728,7 @@ class Session:
         card = dict(card)
         card.update({"id": cid, "for": 0, "ttfc_ms": int(ttfc), "total_ms": int(total),
                      "regenerated": True, "from_text": text, "note": note or ""})
-        self.hub.publish({"type": "card", "id": cid, "for": 0, "tier": tier,
+        self.hub.publish({"type": "card", "id": cid, "for": 0, "tier": tier, "stance": card.get("stance", ""),
                           "q": q, "a": card.get("a", ""),
                           "sources": card.get("sources", []),
                           "needs_verify": card.get("needs_verify", False),
@@ -903,7 +903,7 @@ class Session:
                                          needs_verify=card.get("needs_verify"),
                                          flaw=card.get("flaw", ""))
                         self.hub.publish({
-                            "type": "card_update", "id": cid, "for": item["uid"], "tier": tier,
+                            "type": "card_update", "id": cid, "for": item["uid"], "tier": tier, "stance": card.get("stance", ""),
                             "q": q, "a": card.get("a", ""),
                             "sources": card.get("sources", []),
                             "needs_verify": card.get("needs_verify", False),
@@ -917,7 +917,7 @@ class Session:
                                          needs_verify=card.get("needs_verify"),
                                          flaw=card.get("flaw", ""))
                         self.hub.publish({
-                            "type": "card", "id": cid, "for": item["uid"], "tier": tier,
+                            "type": "card", "id": cid, "for": item["uid"], "tier": tier, "stance": card.get("stance", ""),
                             "q": q, "a": card.get("a", ""),
                             "sources": card.get("sources", []),
                             "needs_verify": card.get("needs_verify", False),
