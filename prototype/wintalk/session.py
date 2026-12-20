@@ -778,9 +778,19 @@ class Session:
                 if owner:
                     speaker = owner
                     norm = "对方"
+            # 疑问线索：让左栏能把"这句大概在问人"标出来，使用者不必逐行肉眼扫。
+            # 只做提示，不自动出卡——实测自动门控漏判 34.4%，而人工选择零漏判。
+            cue = ""
+            try:
+                from .cues import question_cues
+                if track == "sys":
+                    cs = question_cues(text)
+                    cue = "、".join(cs[:3]) if cs else ""
+            except Exception:
+                cue = ""
             self.hub.publish({"type": "utterance", "id": uid, "track": track,
                               "speaker": speaker, "is_me": bool(conf != "other"),
-                              "conf": conf, "owner": owner,
+                              "conf": conf, "owner": owner, "cue": cue,
                               "sim": (round(sim, 3) if sim is not None else None),
                               "t0": round(t0, 2), "t1": round(t1, 2), "text": text})
             ctx = [f"{h['speaker']}：{h['text']}" for h in self.history[-8:]]

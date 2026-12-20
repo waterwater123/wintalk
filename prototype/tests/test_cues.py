@@ -59,6 +59,13 @@ class TestStructureHint(unittest.TestCase):
         h = structure_hint(["对方：我们下周再谈"], "好的")
         self.assertIn("附和", h)
 
+    def test_ui_consumes_the_cue_field(self):
+        """左栏必须真的用 session 发出的 cue 字段，否则它只是个没人读的埋点。"""
+        html = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                 "ui", "index.html"), encoding="utf-8").read()
+        self.assertIn("ev.cue", html)
+        self.assertIn('class="cue"', html)
+
     def test_no_hint_returns_empty(self):
         self.assertEqual(structure_hint(["对方：随便"], "我们下周再约时间讨论这件事"), "")
 

@@ -77,6 +77,9 @@
   .card .meta{margin-left:auto;color:var(--dim);font-size:11px}
   .card .q{font-weight:600;margin-bottom:6px}
   .row{display:flex;gap:6px;font-size:13px}
+  .utt .cue{color:#fbbf24;font-weight:700;margin-right:4px;cursor:help;
+           border:1px solid rgba(251,191,36,.45);border-radius:4px;
+           padding:0 4px;font-size:11px;line-height:16px}
   .row .k{color:var(--dim);white-space:nowrap;min-width:52px}
   .v.stance{font-weight:600;color:#fbbf24}
   .row .v{flex:1}
@@ -315,7 +318,8 @@ function addUtterance(ev){
   if(nLeft===0) left.innerHTML='';
   const div=document.createElement('div');div.className='utt';div.id='u'+ev.id;
   const label = (ev.track==='mic' && ev.conf==='other') ? '疑似对方' : ev.speaker;
-  div.innerHTML=`<span class="t">${fmt(ev.t0||0)}</span><span class="who ${whoClass(ev)}">${esc(label)}</span><span class="txt"></span>`;
+  const cueMark = ev.cue ? `<span class="cue" title="疑似提问（线索：${esc(ev.cue)}）— 选中这句话再点「重新回答」就能拿答案">？</span>` : '';
+  div.innerHTML=`<span class="t">${fmt(ev.t0||0)}</span><span class="who ${whoClass(ev)}">${esc(label)}</span>${cueMark}<span class="txt"></span>`;
   div.querySelector('.txt').textContent=ev.text;
   const badge=div.querySelector('.who');
   if(ev.track==='mic'){
