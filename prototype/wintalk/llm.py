@@ -193,6 +193,14 @@ def _card_prompt(context_lines, text, glossary="", prev_question="", extra="",
         parts.append("【术语表】\n" + glossary + "\n（转写里这些术语可能被切碎，先还原再作答）")
     if extra:
         parts.append("【我补充的要求】\n" + extra)
+    hint = ""
+    try:
+        from .cues import structure_hint
+        hint = structure_hint(context_lines, text)
+    except Exception:
+        hint = ""
+    if hint:
+        parts.append(hint + "\n（这只是词面线索，ASR 没有标点，最终以你的判断为准）")
     parts.append(f"\n【对方刚说】\n对方：{text}")
     return "\n\n".join(parts)
 
