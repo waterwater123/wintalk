@@ -2,6 +2,8 @@
 
 日期：2026-12-19 · 状态：已接受（三轮使用反馈驱动：①"识别成环境的也是我" ②"够准确识别我的声纹吗" ③"固定存储声纹，开会选一个，最多 3 个"）
 
+> English: [docs/adr/en/0026-voiceprint-gate-and-profile-library.md](en/0026-voiceprint-gate-and-profile-library.md)
+
 ## 26.1 反馈与根因
 现象：**"这里有不是我说的话，能否区分"**、**"问题1，识别成环境的也是我"**。
 

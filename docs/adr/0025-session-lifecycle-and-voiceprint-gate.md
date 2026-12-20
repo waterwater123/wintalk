@@ -2,6 +2,8 @@
 
 日期：2026-12-19 · 状态：已接受（使用反馈驱动的三项修订）
 
+> English: [docs/adr/en/0025-session-lifecycle-and-voiceprint-gate.md](en/0025-session-lifecycle-and-voiceprint-gate.md)
+
 ## 25.1 会话可反复开关；停止 = 真停止
 现象：**"现在停止就无法再启动"**、**停止后仍在记录**（左栏在 stopped 状态下继续长）。
 

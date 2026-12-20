@@ -2,6 +2,8 @@
 
 日期：2026-12-19 · 状态：已接受
 
+> English: [docs/adr/en/0029-premeeting-prep-and-local-knowledge.md](en/0029-premeeting-prep-and-local-knowledge.md)
+
 需求：会前可设置会议主题、录入或上传背景资料、指向 Obsidian 知识库、提前补充热词，用于提升答案质量。
 
 ## 29.1 为什么现在做

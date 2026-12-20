@@ -13,6 +13,10 @@ Translation is in progress — the list below shows what is done so far.
 | 0004 | Rebuttals require verbatim evidence | [中文](../0004-rebuttal-requires-verbatim-evidence.md) |
 | 0010 | Screen sharing: out of scope for v1 | [中文](../0010-defer-screen-sharing-privacy.md) |
 | 0023 | UI form: a local web app | [中文](../0023-ui-form-web-vs-native.md) |
+| 0025 | Repeatable session lifecycle, voiceprint gating, sound self-check | [中文](../0025-session-lifecycle-and-voiceprint-gate.md) |
+| 0026 | Voiceprint gating fixes (three states, adaptive thresholds, profiles) | [中文](../0026-voiceprint-gate-and-profile-library.md) |
+| 0029 | Pre-meeting preparation and local knowledge | [中文](../0029-premeeting-prep-and-local-knowledge.md) |
+| 0030 | Keep the most recent meeting recording | [中文](../0030-keep-last-meeting-recording.md) |
 
 ## Conventions used in the translations
 

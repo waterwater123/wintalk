@@ -2,6 +2,8 @@
 
 日期：2026-12-19 · 状态：已接受
 
+> English: [docs/adr/en/0030-keep-last-meeting-recording.md](en/0030-keep-last-meeting-recording.md)
+
 阶段需要：保留最近一次会议录音，用于定位"答案为什么不好"。
 
 ## 30.1 修订内容
