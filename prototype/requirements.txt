@@ -1,6 +1,8 @@
 # 实测环境：Python 3.11.14 · macOS (Apple Silicon)
 # 转写 + VAD
 numpy==2.4.6
+# macOS 的 python.org 安装包默认信任库为空，云端调用要靠它做 TLS 校验
+certifi
 sherpa-onnx==2.0.4
 
 # 仅「说话人归属」需要（CAM++ 声纹）。

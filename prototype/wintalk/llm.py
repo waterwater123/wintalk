@@ -55,7 +55,21 @@ SUMMARY_SYS = """下面是刚结束的一场两人对话的转写（说话人：
 
 
 def _ctx():
-    return ssl.create_default_context()
+    """TLS 上下文。
+
+    macOS 上 python.org 的安装包默认信任库是空的（没跑过 Install Certificates.command），
+    直接 `create_default_context()` 会在握手时报 `self-signed certificate in certificate
+    chain`。这里仅在系统信任库确实为空时回退到 certifi；拿不到就原样返回，让错误照实抛出
+    ——**绝不用 CERT_NONE 关掉校验**。
+    """
+    ctx = ssl.create_default_context()
+    if not ctx.cert_store_stats().get("x509_ca"):
+        try:
+            import certifi
+            ctx.load_verify_locations(cafile=certifi.where())
+        except Exception:
+            pass
+    return ctx
 
 
 KEY_ENV = "WIN_TALK_API_KEY"
@@ -195,7 +209,10 @@ def judge_tier(context_lines, text, api_key, timeout=8):
     msgs = [{"role": "system", "content": GATE_SYS}, {"role": "user", "content": user}]
     out, ttfc, total = chat(msgs, api_key, max_tokens=8, timeout=timeout, temperature=0.0)
     m = re.search(r"T1[AB]|T[23]", (out or "").upper())
-    return (m.group(0) if m else None), ttfc, total
+    raw = m.group(0) if m else None
+    # 归一成 CARD_SYS 用的写法，否则 "T1A" 与卡片侧 "T1a" 对不上，一致率会被算低
+    tier = {"T1A": "T1a", "T1B": "T1b"}.get(raw, raw)
+    return tier, ttfc, total
 
 
 def make_card(context_lines, text, api_key, glossary="", prev_question="", extra="",
