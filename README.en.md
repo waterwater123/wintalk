@@ -1,0 +1,190 @@
+# WinTalk
+
+**Win this conversation.** A real-time conversation copilot: it follows what the other side is saying, notices when they are questioning or asking *you*, finds the gaps in their argument, and hands you an evidence-backed answer plus wording you can say out loud.
+
+The name, in one line: **win the conversation**.
+
+> Language: [简体中文](README.md) · **English**
+
+## Interface
+
+| Transcript stream (left) · who said what | Answer cards (right) · suggested answers and gaps |
+|---|---|
+| ![transcript](docs/assets/shot-01-transcript.png) | ![cards](docs/assets/shot-02-cards.png) |
+
+| Pre-meeting prep · topics / materials / knowledge base / hotwords |
+|---|
+| ![prep](docs/assets/shot-03-prep.png) |
+
+> The screenshots above come from a **synthetic-audio demo** (dialogue generated with system TTS; it contains no real meeting content, client names or price quotes).
+> See [docs/assets/README.md](docs/assets/README.md) to reproduce them.
+
+---
+
+## What it is / what it is not
+
+**It is**: while **you are speaking**, it transcribes the other person's turn in real time, decides "does this line require a response from me", and puts a suggested answer plus follow-up phrasing in the right-hand pane.
+
+**It is not**:
+
+- **Not a meeting-minutes tool** — minutes are only a by-product after the meeting stops. The core is the card you get **during** the conversation.
+- **No UI cloaking, no invisible mode** — the panel is always a normal, visible window.
+- **No screen recording, no screenshots, no reading of screen content** — it processes audio only (macOS system audio + microphone, two tracks).
+
+## Four typical scenarios
+
+| Scenario | What it does for you |
+|---|---|
+| **Interviews** | Instant answer skeletons for technical questions, constrained to what your résumé actually supports |
+| **Reviews / defenses** | Catches the link where a reviewer's evidence fails to support their claim, and gives you the follow-up phrasing |
+| **Bids / negotiations** | When the other side changes their story or contradicts themselves, it produces verbatim evidence with timestamps |
+| **Arguments / debates** | Detects category errors, broken causality and a shifted burden of proof, and gives you the rebuttal |
+
+## Quick start
+
+**Requirements**
+
+- macOS (uses the CoreAudio Process Tap for system audio and AVAudioEngine for the microphone; **no other platform is supported**)
+- Python 3.11+
+- Microphone permission (the system prompt appears on first run)
+- Network access (in-meeting answers go to a cloud model by default)
+
+**1. Install dependencies**
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r prototype/requirements.txt
+```
+
+Tested environment: Python 3.11.14 on macOS (Apple Silicon); versions are pinned in `requirements.txt`.
+`modelscope / torch / torchaudio` are only used by the voiceprint path — skip them if you do not need speaker attribution, and start with `--no-voiceprint`.
+
+**2. Get the ASR models** (about 1 GB, not committed)
+
+The CLI's `--models` default is `./models` **relative to the current directory**, so run the following from inside `prototype/`:
+
+```bash
+cd prototype && mkdir -p models
+curl -L -o models/silero_vad_v5.onnx \
+  https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad_v5.onnx
+curl -L -o models/asr.tar.bz2 \
+  https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-paraformer-bilingual-zh-en.tar.bz2
+tar -xjf models/asr.tar.bz2 -C models && rm models/asr.tar.bz2
+```
+
+Both links come from the `asr-models` release of k2-fsa/sherpa-onnx and were verified to return 200 (VAD 2.3 MB, ASR 1047 MB).
+After extraction the layout should be `models/sherpa-onnx-streaming-paraformer-bilingual-zh-en/{tokens.txt,encoder.int8.onnx,decoder.int8.onnx}`.
+
+The speaker model (CAM++) needs no manual download: `modelscope` fetches it on first run and caches it under `~/.wintalk/models/cache`.
+
+**3. Configure the API key**
+
+`--keys` reads `keys.env` from the **current directory** by default (already in `.gitignore`; never commit it):
+
+```bash
+# prototype/keys.env
+WIN_TALK_API_KEY=your DeepSeek API key
+```
+
+Lookup order: `WIN_TALK_API_KEY` in `keys.env` → the legacy variable name `KEY_DS` (kept for backward compatibility) → an environment variable of the same name.
+You can also simply `export WIN_TALK_API_KEY=...`. With `--no-llm` you get transcription and speaker attribution only, no answer cards.
+
+**4. Build the capture helper and start**
+
+```bash
+# still inside prototype/
+swiftc -O swift/capture.swift -o swift/capture
+python -m wintalk.cli --source capture --port 8765
+# open http://127.0.0.1:8765/ in a browser
+```
+
+Replay a local audio file (does not occupy the microphone, convenient for debugging):
+
+```bash
+python -m wintalk.cli --source replay --file /path/to/your.wav --speed 10
+```
+
+## How it works
+
+```
+system audio + microphone (Swift capture helper → NDJSON)
+      ↓
+VAD segmentation → streaming ASR (local paraformer, Chinese/English bilingual)
+      ↓
+term correction (repairs proper nouns chopped up by the segmenter)
+      ↓
+speaker attribution (voiceprint + three-state decision / online clustering in single-mic mode)
+      ↓
+does this need a response from me? (A/B cue gating + T1a/T1b/T2/T3 tiers)
+      ↓
+sources and evidence (S1 this conversation / S2 pre-loaded material / S3 general knowledge; E1–E5 evidence tiers)
+      ↓
+answer card (suggested answer + gap + phrasing, facts separated from strategy)
+      ↓
+post-meeting minutes + missed-cue checklist
+```
+
+## Key design decisions
+
+**1. A/B cue gating.** A card pops only when the line explicitly targets you (tier A); implicit or group-directed lines are only flagged in the sidebar (tier B). False triggers have a hard budget.
+
+**2. Tiered answers, and "empty output is a valid output".** `T1a` has a definite answer (including arithmetic consistency), `T1b` needs your stance, `T2` is an open question, `T3` does not require a response from you. When a line is judged T3 **the card is not produced at all** — staying silent can be the correct output.
+
+**3. Evidence tiers E1–E5, and every rebuttal must quote verbatim.** E1 the other side contradicts themselves / E2 conflicts with our material / E3 conflicts with what you said earlier / E4 conflicts with external fact / E5 a structural flaw in the argument. Any output claiming "they are wrong" must carry **the original span + speaker + timestamp**; otherwise only question-style phrasing is permitted.
+
+**4. Stance boundaries: strategic phrasing always leaves a trace.** Factual content requires a source; strategic or speculative content (how to concede, how to counter-question) is wrapped in `[square brackets]` so it stays visible alongside the facts.
+
+**5. Two capture modes: dual-track vs single-mic.** When the other side's voice passes through this machine, use dual-track (the track *is* the identity, and it is the most accurate). When it does not (for example a phone on speaker), switch to single-mic: the voiceprint removes you, and the remaining segments are clustered online into "counterpart A/B/C".
+
+## Privacy and data
+
+- **Audio never leaves the machine.** There is no upload path for audio at all; the only network request in the code is `llm.py` sending **text** to the answer model.
+- **By default only the most recent meeting recording is kept** (dual-track WAV + transcript + card metadata), so problems can be located afterwards; it is replaced when a new meeting starts.
+- **Keep no recording at all:** start with `--no-record` and no audio file is written anywhere (verified: 0 files in the data directory in that mode).
+- Voiceprint profiles, the term list, the pre-meeting material index and named speakers all live in `~/.wintalk/` — never uploaded, never committed.
+- **Text does go to the cloud:** in-meeting transcripts and excerpts of your material are sent as prompts to the answer model (DeepSeek by default). If that is unacceptable, use `--no-llm` to turn answer cards off.
+- This repository contains no real recordings, no real transcripts and no real names.
+
+## Status and known limitations
+
+- **v0.3 prototype, not a product:** no installer, no code signing, no auto-update.
+- **macOS only:** the capture layer depends on CoreAudio / AVAudioEngine.
+- **Network required:** answer cards are unavailable offline (transcription and attribution stay local).
+- **Single-mic mode depends on the voiceprint:** in testing roughly **20% of the other side's questions are missed**, and those cards are labelled "attribution = voiceprint verdict".
+- **No ASR-side hotword biasing yet:** the current streaming model does not support context biasing, so it is replaced by local term-list correction plus injecting the terms into the answer model.
+- **No local fallback answer model:** the local-LLM path measured as feasible but is not wired in.
+- **Knowledge-base retrieval is keyword scoring**, not vector search.
+
+## Contributing
+
+```bash
+git clone https://github.com/waterwater123/wintalk.git
+cd wintalk/prototype && python -m wintalk.cli --source replay --file <your-audio>
+```
+
+Issues and PRs are welcome directly. Good places to start:
+
+1. **Windows / Linux capture layer** (WASAPI loopback / PulseAudio monitor); the interface is already decoupled behind NDJSON events
+2. **ASR-side hotword biasing** (swap in a model that supports context biasing, or constrain at decode time)
+3. **Scenario presets** (a prompt set and thresholds each for interview / review / negotiation)
+4. **An English UI and an English ASR path**
+5. **Eval set and metrics:** turn coverage / time-to-first-token / attribution accuracy into a reproducible eval
+6. **Unit tests:** three-state attribution, cluster merging, answer-card parsing
+7. **Local fallback answer model** (offline scenarios)
+8. **Better knowledge-base retrieval** (vector or hybrid recall)
+9. **Docs and demo assets** (demo GIF, architecture diagram)
+
+## License
+
+MIT, see [LICENSE](LICENSE). Copyright holder: **waterwater123**.
+For commercial or dual licensing, open an [issue](https://github.com/waterwater123/wintalk/issues/new).
+
+## Acknowledgements and references
+
+- Meeting-Me (an MIT open-source meeting assistant) — reference for the capture / AEC layer; this project's code is independent and does not copy their implementation
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) — local streaming ASR and VAD
+- [3D-Speaker / CAM++](https://github.com/alibaba-damo-academy/3D-Speaker) — speaker embedding model
+- [Silero VAD](https://github.com/snakers4/silero-vad) — voice activity detection
+- AVeriTeC / TrustNLP 2026 — reference for the capability ceiling of automated fact-checking (see `docs/adr/0004`)
+
+Design decisions are in [docs/adr/](docs/adr/), terminology in [GLOSSARY.md](GLOSSARY.md), measurements in [docs/benchmarks/](docs/benchmarks/).
