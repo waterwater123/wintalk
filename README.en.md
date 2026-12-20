@@ -17,7 +17,7 @@ The name, in one line: **win the conversation**.
 | ![prep](docs/assets/shot-03-prep.png) |
 
 > The screenshots above come from a **synthetic-audio demo** (dialogue generated with system TTS; it contains no real meeting content, client names or price quotes).
-> See [docs/assets/README.md](docs/assets/README.md) to reproduce them.
+> See [docs/assets/README.md](docs/assets/README.md) (Chinese) to reproduce them.
 
 ---
 
@@ -187,4 +187,6 @@ For commercial or dual licensing, open an [issue](https://github.com/waterwater1
 - [Silero VAD](https://github.com/snakers4/silero-vad) — voice activity detection
 - AVeriTeC / TrustNLP 2026 — reference for the capability ceiling of automated fact-checking (see `docs/adr/0004`)
 
-Design decisions are in [docs/adr/](docs/adr/), terminology in [GLOSSARY.md](GLOSSARY.md), measurements in [docs/benchmarks/](docs/benchmarks/).
+Design decisions are in [docs/adr/](docs/adr/), terminology in [GLOSSARY.md](GLOSSARY.md) and measurements in [docs/benchmarks/](docs/benchmarks/) — **all of these are currently Chinese-only**; translation PRs are welcome.
+
+Note: ADR number 0024 is not part of this repository, and no file in it references 0024.
