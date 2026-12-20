@@ -884,6 +884,8 @@ class Session:
                                                   forced_sources=prep_sources)
                 tier = card.get("tier") or ""
                 q = card.get("q") or ""
+                # 兜底：有漏洞的陈述即使被误判成 T3 也要出卡（见 resolve_tier）
+                tier = llm.resolve_tier(card)
                 if tier in ("T1a", "T1b", "T2") and q:
                     with self.lock:
                         self.card_id += 1
