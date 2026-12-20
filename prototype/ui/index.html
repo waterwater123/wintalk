@@ -132,7 +132,9 @@
   .prow input:focus{outline:none;border-color:var(--mine)}
   kbd{background:#243040;border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:11px}
   button.busy{opacity:.55;cursor:progress}
-  button.ok{background:rgba(34,197,94,.2);border-color:rgba(34,197,94,.5)}
+  button.ok{background:rgba(34,197,94,.22);border-color:rgba(34,197,94,.65);
+            font-weight:600;box-shadow:inset 0 0 0 1px rgba(34,197,94,.35)}
+  button.ok:hover{background:rgba(34,197,94,.3);border-color:rgba(34,197,94,.85)}
   button.bad{background:rgba(239,68,68,.2);border-color:rgba(239,68,68,.5)}
   #toast{position:fixed;left:50%;transform:translateX(-50%);top:62px;z-index:30;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
   .toast{background:#1c2430;border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-size:13px;
@@ -539,7 +541,6 @@ function handle(ev){
       const cs=(ev.clusters||[]).map(c=>c.label+' '+Math.round(c.seconds)+'s').join(' · ');
       const cal=ev.calibration||{};
       if(cal.my_refs) document.getElementById('vppill').textContent='声纹：'+cal.my_refs+' 段参考';
-      document.getElementById('modepill').textContent=(document.getElementById('modepill').textContent.indexOf('单麦')>=0?'单麦':'双轨');
       if(cs) document.getElementById('modepill').title=cs;
       break;
     }
@@ -742,10 +743,16 @@ document.getElementById('modeDual').onclick=()=>press(document.getElementById('m
 document.getElementById('modeSingle').onclick=()=>press(document.getElementById('modeSingle'),async()=>{
   await post2('/mode',{mode:'single'});return {msg:'已切到单麦：非我的声音将聚成 对方 A/B/C'};});
 function setModeUI(d){
-  document.getElementById('modepill').textContent = d.mode==='single' ? '单麦' : '双轨';
-  document.getElementById('modepill').style.borderColor = d.mode==='single' ? 'var(--warn)' : '';
-  document.getElementById('modeDual').classList.toggle('ok', d.mode!=='single');
-  document.getElementById('modeSingle').classList.toggle('ok', d.mode==='single');
+  const single = d.mode==='single';
+  document.getElementById('modepill').textContent = single ? '单麦' : '双轨';
+  document.getElementById('modepill').style.borderColor = single ? 'var(--warn)' : '';
+  document.getElementById('modepill').title = '当前采集模式：' + (single ? '单麦（对方声音不在本机）' : '双轨（对方声音在本机）');
+  const bd=document.getElementById('modeDual'), bs=document.getElementById('modeSingle');
+  bd.classList.toggle('ok', !single);
+  bs.classList.toggle('ok', single);
+  // 选中项打勾：悬停（变亮）不该看起来像"另一个选中态"
+  bd.textContent = (single ? '' : '✓ ') + '双轨 · 声音在这台 Mac 上';
+  bs.textContent = (single ? '✓ ' : '') + '单麦 · 声音不在 Mac 上（手机外放等）';
 }
 async function loadVoices(){
   try{
