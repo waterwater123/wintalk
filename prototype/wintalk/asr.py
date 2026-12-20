@@ -20,6 +20,8 @@ VAD_MAX_SPEECH = 5.0
 # 注意：threshold / min_silence 仍是 0.35 / 0.6（防"项目"被切成"项"+"目"），没动。
 # 流式 paraformer 有 ~0.5s 右看：段末补静音，否则句尾最后几个字被吞。
 TAIL_SILENCE = 0.5
+# 增量文本（partial）：每隔多久把"目前听到的"推给界面一次
+PARTIAL_INTERVAL = 0.25
 
 
 def build_recognizer(models_dir):
@@ -35,12 +37,20 @@ class TrackASR:
     """单轨的 VAD + ASR。track 名即身份来源：sys=对方（系统音轨），mic=我（麦克风轨）。"""
 
     def __init__(self, name, rec, vad_model, on_utterance, on_silence=None, post=None,
-                 sink=None):
+                 sink=None, on_partial=None, on_speech_start=None):
         self.name = name
         self.rec = rec
         self.on_utterance = on_utterance
         self.on_silence = on_silence
         self.post = post          # 后处理钩子：术语纠错（terms.correct）
+        self.on_partial = on_partial        # 增量文本回调（仅显示用）
+        self.on_speech_start = on_speech_start  # 语音开始 → 分配 id（让增量与最终同 id）
+        self._pv = None            # 预览流（与分段转写并行，互不干扰）
+        self._pv_uid = None        # 预览段的 id，等最终结果来了复用
+        self._pv_text = ""
+        self._pv_since = 0.0
+        self._pv_t0 = 0.0
+        self._pos = 0.0        # 已喂进去的音频时长（秒）
         self.sink = sink          # 原始 PCM 落盘（recorder.write）
         cfg = sherpa_onnx.VadModelConfig()
         cfg.silero_vad.model = str(vad_model)
@@ -62,7 +72,9 @@ class TrackASR:
         while len(self.pending) >= VAD_WIN:
             w = self.pending[:VAD_WIN]
             self.pending = self.pending[VAD_WIN:]
+            self._pos += len(w) / SR
             self.vad.accept_waveform(w)
+            self._preview(w)
             while not self.vad.empty():
                 seg = self.vad.front
                 samples = np.asarray(seg.samples, dtype=np.float32)
@@ -72,10 +84,55 @@ class TrackASR:
                 text = self._transcribe(samples)
                 if self.post:
                     text = self.post(text)
+                uid = self._pv_uid
+                self._pv_uid = None
+                # 段结束就重建预览流：VAD 的 max_speech 会在连续说话时强制切段
+                # （中间没有静音），若等到静音才重建，后续增量会带着已消费掉的
+                # uid=None 发出去，界面上就会多出一行没有归属的野行。
+                self._pv = None
+                self._pv_text = ""
+                self._pv_since = 0.0
                 if text.strip():
-                    self.on_utterance(self.name, st, en, text.strip(), samples)
+                    self.on_utterance(self.name, st, en, text.strip(), samples, uid)
                 elif self.on_silence:
-                    self.on_silence(self.name, st, en)
+                    self.on_silence(self.name, st, en, uid)
+                elif uid is not None and self.on_partial:
+                    self.on_partial(self.name, uid, None, 0.0)   # 最终没出文本 → 撤掉预览行
+
+    def _preview(self, w: np.ndarray):
+        """把"目前听到的"增量文本推给界面。
+
+        **最终转写不受影响**：这里用的是一条独立的预览流，段结束时仍由
+        `_transcribe()` 按原来的分段路径出最终文本（字准率按那条路径标定）。
+        代价是同一段音频被解码两遍（RTF 约 0.021 → 0.042，仍远快于实时）。
+        """
+        if self.on_partial is None:
+            return
+        if not self.vad.is_speech_detected():
+            self._pv = None
+            self._pv_text = ""
+            self._pv_since = 0.0
+            return
+        if self._pv is None:
+            self._pv = self.rec.create_stream()
+            self._pv_since = 0.0
+            self._pv_t0 = self._pos
+            if self._pv_uid is None and self.on_speech_start:
+                self._pv_uid = self.on_speech_start(self.name)
+        self._pv.accept_waveform(SR, w)
+        while self.rec.is_ready(self._pv):
+            self.rec.decode_stream(self._pv)
+        self._pv_since += len(w) / SR
+        if self._pv_since < PARTIAL_INTERVAL:
+            return
+        self._pv_since = 0.0
+        txt = self.rec.get_result(self._pv)
+        if not txt or txt == self._pv_text:
+            return
+        self._pv_text = txt
+        if self.post:
+            txt = self.post(txt)
+        self.on_partial(self.name, self._pv_uid, txt, self._pv_t0)
 
     def _transcribe(self, x: np.ndarray) -> str:
         st = self.rec.create_stream()

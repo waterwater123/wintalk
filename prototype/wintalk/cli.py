@@ -73,6 +73,8 @@ def main():
                     help="模型目录（相对当前目录）：ASR 模型文件夹与 silero_vad_v5.onnx 所在位置")
     ap.add_argument("--keys", default="keys.env",
                     help="API key 文件（读 WIN_TALK_API_KEY，兼容旧名 KEY_DS）")
+    ap.add_argument("--no-partial", action="store_true",
+                    help="关闭增量文本（左栏不等段结束才出字；关掉可省约一半 CPU）")
     ap.add_argument("--gate", choices=["off", "shadow", "on"], default="off",
                     help="档位门控：off=不启用；shadow=只记录不拦截（用来量门控准不准）；"
                          "on=T3 直接跳过整卡生成，省下约 2 秒/句的往返")
@@ -136,11 +138,15 @@ def main():
             transcript=transcript, cards=cards, stats=stats)
     sink = recorder.write if recorder is not None else None
 
+    # 增量文本：把"目前听到的"实时推到左栏。--no-partial 可关掉（省一半 CPU）。
+    partial = None if args.no_partial else session.on_partial
     tracks = {
         "sys": TrackASR("sys", rec, vad_model, session.on_utterance, post=terms.correct,
-                        sink=sink),
+                        sink=sink, on_partial=partial,
+                        on_speech_start=session.on_speech_start),
         "mic": TrackASR("mic", rec, vad_model, session.on_utterance, post=terms.correct,
-                        sink=sink),
+                        sink=sink, on_partial=partial,
+                        on_speech_start=session.on_speech_start),
     }
 
     # 注意：**不自动开会话**。服务起来后处于 idle，需先「测试声音」再「开始会议」

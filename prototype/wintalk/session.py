@@ -745,6 +745,22 @@ class Session:
         except Exception:
             pass
 
+    def on_speech_start(self, track):
+        """语音开始就先分配 id：增量文本与最终文本用同一个 id，界面才能原地替换。"""
+        with self.lock:
+            self.utt_id += 1
+            return self.utt_id
+
+    def on_partial(self, track, uid, text, t0=0.0):
+        """增量文本（仅显示）。text=None 表示这一段最终没出文本，撤掉预览行。"""
+        if not self.active and not self.preflight:
+            return
+        if text is None:
+            self.hub.publish({"type": "utterance_drop", "id": uid})
+        else:
+            self.hub.publish({"type": "utterance_partial", "id": uid,
+                              "track": track, "text": text, "t0": round(t0, 2)})
+
     def mark_label(self, uid, needs_response, text="", cue=""):
         """左栏一键标注：这句需不需要我回应。"""
         if self.metrics:
@@ -758,7 +774,7 @@ class Session:
         return hit
 
     # ---------- 话轮 ----------
-    def on_utterance(self, track, t0, t1, text, samples=None):
+    def on_utterance(self, track, t0, t1, text, samples=None, uid=None):
         # 没在开会、也没在预检 → 这段音频不属于任何会话，直接丢弃
         if not self.active and not self.preflight:
             return
@@ -776,8 +792,9 @@ class Session:
         emit = False        # 这个片段是否该按"对方的提问"出卡
         merge_id = None     # 出卡时更新哪张已有卡（同一人连续片段合成一张）
         with self.lock:
-            self.utt_id += 1
-            uid = self.utt_id
+            if uid is None:
+                self.utt_id += 1
+                uid = self.utt_id
             # 单麦模式（声音不经过这台 Mac）：麦克风轨里"非我"的片段
             # → 先聚类定标签，再发布，出卡放到锁外（不阻塞采集）
             if track == "mic" and conf == "other" and self.mode == "single" and samples is not None:

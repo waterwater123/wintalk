@@ -77,6 +77,8 @@
   .card .meta{margin-left:auto;color:var(--dim);font-size:11px}
   .card .q{font-weight:600;margin-bottom:6px}
   .row{display:flex;gap:6px;font-size:13px}
+  .utt.partial .txt{opacity:.5;font-style:italic}
+  .utt.partial .who{opacity:.55}
   .utt .ans,.utt .noq{cursor:pointer;font-size:11px;line-height:16px;padding:0 5px;
             margin-right:4px;border-radius:4px;border:1px solid var(--mine);color:var(--mine)}
   .utt .noq{border-color:#64748b;color:#94a3b8}
@@ -319,16 +321,18 @@ function whoClass(ev){
   if(ev.conf==='other') return 'env';
   return ev.track;
 }
-function addUtterance(ev){
-  if(nLeft===0) left.innerHTML='';
-  const div=document.createElement('div');div.className='utt';div.id='u'+ev.id;
-  const label = (ev.track==='mic' && ev.conf==='other') ? '疑似对方' : ev.speaker;
-  const cueMark = ev.cue ? `<span class="cue" title="疑似提问（线索：${esc(ev.cue)}）">？</span>` : '';
-  const acts = (ev.track==='sys')
+function renderRow(div,ev,isPartial){
+  const label = isPartial
+    ? (ev.track==='sys'?'对方':'我（待确认）')
+    : ((ev.track==='mic' && ev.conf==='other') ? '疑似对方' : ev.speaker);
+  const cueMark = (!isPartial && ev.cue) ? `<span class="cue" title="疑似提问（线索：${esc(ev.cue)}）">？</span>` : '';
+  const acts = (!isPartial && ev.track==='sys')
     ? `<span class="ans" title="按这句要一张应答卡">答</span><span class="noq" title="这句不用我回应（记为一条标注，攒评测集用）">不用</span>`
     : '';
   div.innerHTML=`<span class="t">${fmt(ev.t0||0)}</span><span class="who ${whoClass(ev)}">${esc(label)}</span>${cueMark}${acts}<span class="txt"></span>`;
-  div.querySelector('.txt').textContent=ev.text;
+  div.querySelector('.txt').textContent=ev.text||'';
+  div.classList.toggle('partial', !!isPartial);
+  if(isPartial) return;
   const badge=div.querySelector('.who');
   if(ev.track==='mic'){
     badge.title=(ev.speaker==='疑似对方')?'点一下：这是我 / 不是我 / 是对方问的（出卡）':'点一下纠正归属';
@@ -345,8 +349,28 @@ function addUtterance(ev){
       post2('/utterance/label',{id:ev.id,needs_response:false,text:ev.text||'',cue:ev.cue||''})
         .then(()=>{nb.classList.add('done');toast('已记为「不用回应」');});};
   }
-  left.appendChild(div);nLeft++;document.getElementById('cnt-left').textContent=nLeft+' 条';
+}
+function addUtterance(ev){
+  if(nLeft===0) left.innerHTML='';
+  let div=document.getElementById('u'+ev.id);
+  const fresh=!div;
+  if(fresh){ div=document.createElement('div'); div.className='utt'; div.id='u'+ev.id; }
+  renderRow(div,ev,false);
+  if(fresh){ left.appendChild(div);nLeft++;document.getElementById('cnt-left').textContent=nLeft+' 条'; }
   left.scrollTop=left.scrollHeight;
+}
+function addPartial(ev){
+  if(nLeft===0) left.innerHTML='';
+  let div=document.getElementById('u'+ev.id);
+  const fresh=!div;
+  if(fresh){ div=document.createElement('div'); div.className='utt'; div.id='u'+ev.id; }
+  renderRow(div,ev,true);
+  if(fresh){ left.appendChild(div);nLeft++;document.getElementById('cnt-left').textContent=nLeft+' 条'; }
+  left.scrollTop=left.scrollHeight;
+}
+function dropPartial(ev){
+  const div=document.getElementById('u'+ev.id);
+  if(div){ div.remove(); nLeft--; document.getElementById('cnt-left').textContent=nLeft+' 条'; }
 }
 // 手动改对方那句话 → 重新出卡
 function askEditText(uid,cur,el){
@@ -528,6 +552,8 @@ function handle(ev){
     }
     case 'voice_named': loadVoices();break;
     case 'utterance': addUtterance(ev);break;
+    case 'utterance_partial': addPartial(ev);break;
+    case 'utterance_drop': dropPartial(ev);break;
     case 'utterance_fix': {
       const u=document.getElementById('u'+ev.id);
       if(u){
