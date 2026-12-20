@@ -63,10 +63,13 @@ SPEAKER = {"me": "我", "unsure": "我（待确认）", "other": "环境声"}
 
 
 class Session:
-    def __init__(self, hub, api_key, out_dir, enable_llm=True, voiceprint=None):
+    def __init__(self, hub, api_key, out_dir, enable_llm=True, voiceprint=None,
+                 gate_mode="off"):
         self.hub = hub
         self.api_key = api_key
         self.enable_llm = enable_llm and bool(api_key)
+        # off=不启用；shadow=只记录不拦截（采集对照数据用）；on=真正跳过整卡生成
+        self.gate_mode = gate_mode
         self.vp = voiceprint
         self.out_dir = out_dir
         self.lock = threading.RLock()
@@ -76,6 +79,7 @@ class Session:
         self.active = False
         self.utt_id = 0
         self.card_id = 0
+        self.gated_uids = set()   # 被门控判 T3 跳过的句子，用于统计人工救回
         self.history = []
         self.lines = []
         self.llm_q = queue.Queue()
@@ -567,6 +571,8 @@ class Session:
                           "merged": bool(merge_id)})
         if source == "已确认":
             self.hub.publish({"type": "utterance_fix", "id": uid, "speaker": "对方（你已确认）"})
+            if self.metrics:
+                self.metrics.rescue(int(uid), int(uid) in self.gated_uids, tier)
         self.last_card = {"id": cid, "q": q, "ts": time.time()}
         return True
 
@@ -854,6 +860,24 @@ class Session:
                 prep_ctx, prep_sources = ("", [])
                 if self.prep is not None:
                     prep_ctx, prep_sources = self.prep.context(item["text"])
+                # 门控（ADR-0013）：先花一次极短的调用判档位，T3 就不必生成整张卡再丢掉。
+                # 任何失败一律放行——门控是省时间的优化，不许它决定丢卡。
+                if self.gate_mode != "off":
+                    g_tier, g_ttfc, g_total = None, 0.0, 0.0
+                    try:
+                        g_tier, g_ttfc, g_total = llm.judge_tier(
+                            item["ctx"], item["text"], self.api_key)
+                    except Exception as e:
+                        self.alert("warn", "gate_failed", f"门控判定失败，本句照常出卡：{e}")
+                    if self.metrics:
+                        self.metrics.gate(item["uid"], g_tier, g_ttfc, g_total,
+                                          skipped=(self.gate_mode == "on" and g_tier == "T3"))
+                    if g_tier == "T3" and self.gate_mode == "on":
+                        self.gated_uids.add(int(item["uid"]))
+                        if self.metrics:
+                            self.metrics.missed(item["uid"], item.get("t0", 0),
+                                                item["text"], "gate_t3", "T3")
+                        continue
                 card, ttfc, total = llm.make_card(item["ctx"], item["text"], self.api_key,
                                                   glossary=glossary, prev_question=prev_q,
                                                   prep_ctx=prep_ctx,

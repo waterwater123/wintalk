@@ -253,6 +253,9 @@ def evaluate(metrics_rows, labels, meta=None, utts=None, budget_ms=1500):
         },
         "unlabeled_cards": unlabeled_cards,
     }
+    g = gate_analysis(metrics_rows)
+    if g:
+        report["gate"] = g
     return report
 
 
@@ -287,6 +290,60 @@ def make_template(meta):
     return {"session_id": (meta or {}).get("sid", ""), "utterances": out}
 
 
+
+def gate_analysis(metrics_rows):
+    """门控判定 vs 云端最终档位的一致性。
+
+    这是决定能不能开 `--gate on` 的唯一依据：`would_have_missed` 是
+    「门控判 T3、但云端其实会出卡」的句子数——每漏一句，就要靠人工点
+    「是对方问的 → 出卡」救回来。rescued_after_gate 记的就是实际救回次数。
+    """
+    gates, final, skipped, rescues = {}, {}, set(), []
+    for r in metrics_rows:
+        k = r.get("kind")
+        uid = int(r.get("utt_id", 0))
+        if k == "gate":
+            gates[uid] = r
+        elif k in ("card", "card_update"):
+            if r.get("tier"):
+                final[uid] = r["tier"]
+        elif k == "missed":
+            if r.get("reason") == "t3_not_need_me":
+                final.setdefault(uid, "T3")
+            elif r.get("reason") == "gate_t3":
+                skipped.add(uid)
+        elif k == "rescue":
+            rescues.append(r)
+    if not gates:
+        return None
+    comparable = {u: g for u, g in gates.items() if u in final}
+    agree = sum(1 for u, g in comparable.items()
+                if (g.get("tier") or "") == final[u])
+    t3 = [u for u, g in gates.items() if (g.get("tier") or "") == "T3"]
+    would_miss = [u for u in t3 if final.get(u) in ("T1a", "T1b", "T2")]
+    correct = [u for u in t3 if final.get(u) == "T3"]
+    gms = sorted(int(g.get("total_ms", 0)) for g in gates.values())
+    n = len(comparable)
+    mr = _rate(len(would_miss), len(t3))
+    return {
+        "calls": len(gates),
+        "comparable": n,
+        "agreement": _rate(agree, n),
+        "gate_t3": len(t3),
+        "would_have_saved": len(correct),
+        "would_have_missed": len(would_miss),
+        "miss_rate_of_skips": mr,
+        "rescued_after_gate": sum(1 for r in rescues if r.get("was_gated")),
+        "rescued_total": len(rescues),
+        "skipped_in_this_run": len(skipped),
+        "latency_ms": {"p50": pct(gms, 0.5), "p95": pct(gms, 0.95),
+                       "max": gms[-1] if gms else 0},
+        "recommend": ("样本不足，先跑 --gate shadow 采数据" if n < 20 else
+                      ("可以开 on" if (mr or 0) <= 0.05 else
+                       f"别开 on：门控会漏掉 {mr*100:.1f}% 本该出卡的句子")),
+    }
+
+
 # ---------- 自检 ----------
 def _synthetic():
     """构造一份合成运行日志 + 标注，用来验证计算本身（不含任何真实会议内容）。"""
@@ -307,7 +364,16 @@ def _synthetic():
         {"kind": "missed", "utt_id": 6, "t0": 20.0, "text": "还有分页这块",
          "reason": "too_short_or_noise", "tier": ""},
     ]
-    rows = cards + missed
+    # 门控影子记录：utt5 是危险样本（门控判 T3，云端其实出了卡）
+    gates = [
+        {"kind": "gate", "utt_id": 2, "tier": "T1a", "ttfc_ms": 300, "total_ms": 420, "skipped": False},
+        {"kind": "gate", "utt_id": 4, "tier": "T3", "ttfc_ms": 280, "total_ms": 380, "skipped": False},
+        {"kind": "gate", "utt_id": 5, "tier": "T3", "ttfc_ms": 290, "total_ms": 400, "skipped": False},
+        {"kind": "gate", "utt_id": 6, "tier": "T3", "ttfc_ms": 310, "total_ms": 430, "skipped": False},
+        {"kind": "gate", "utt_id": 7, "tier": "T1b", "ttfc_ms": 300, "total_ms": 410, "skipped": False},
+        {"kind": "rescue", "utt_id": 5, "was_gated": True, "tier": "T2"},
+    ]
+    rows = cards + missed + gates
     labels = {"session_id": "synthetic", "utterances": [
         {"utt_id": 2, "needs_response": True,  "tier": "T1a", "is_me": False},
         {"utt_id": 4, "needs_response": True,  "tier": "T1a", "is_me": False},
@@ -349,6 +415,15 @@ def selftest():
         ("FAR=0（4 句「不是我」全部判对）", r["attribution"]["far"] == 0.0),
         ("FRR=0（1 句「是我」判对）", r["attribution"]["frr"] == 0.0),
         ("按段长分桶有 4 档记录", len(r["attribution"]["by_duration"]) >= 2),
+        ("门控调用 5 次", r["gate"]["calls"] == 5),
+        ("可对照 4 次（utt6 无最终判定）", r["gate"]["comparable"] == 4),
+        ("门控一致率 0.75", r["gate"]["agreement"] == 0.75),
+        ("门控判 T3 共 3 条", r["gate"]["gate_t3"] == 3),
+        ("真省下往返 1 条（utt4）", r["gate"]["would_have_saved"] == 1),
+        ("会漏 1 条（utt5 门控 T3 但云端出了卡）", r["gate"]["would_have_missed"] == 1),
+        ("跳过项漏判率 1/3", r["gate"]["miss_rate_of_skips"] == 0.3333),
+        ("人工救回且曾被门控跳过 1 条", r["gate"]["rescued_after_gate"] == 1),
+        ("样本不足时给出提示而非结论", "样本不足" in r["gate"]["recommend"]),
     ]
     bad = [name for name, ok in checks if not ok]
     for name, ok in checks:
@@ -358,6 +433,21 @@ def selftest():
 
 
 # ---------- 输出 ----------
+def render_gate(g):
+    L = []
+    L.append(f"门控          调用 {g['calls']} 次，可与云端对照 {g['comparable']} 次"
+             f"   一致率 {g['agreement']}")
+    L.append(f"  判 T3 共 {g['gate_t3']} 条：其中云端也判 T3（真省下往返）{g['would_have_saved']} 条，"
+             f"云端其实会出卡（会漏）{g['would_have_missed']} 条")
+    L.append(f"  跳过项的漏判率 {g['miss_rate_of_skips']}   "
+             f"本次实际跳过 {g['skipped_in_this_run']} 条   "
+             f"人工救回 {g['rescued_after_gate']}/{g['rescued_total']} 条（其中曾被门控跳过）")
+    z = g["latency_ms"]
+    L.append(f"  门控自身延迟  p50 {z['p50']}ms / p95 {z['p95']}ms / max {z['max']}ms")
+    L.append(f"  建议：{g['recommend']}")
+    return "\n".join(L)
+
+
 def render_text(r):
     L = []
     a = lambda x: "—" if x is None else x
@@ -391,6 +481,8 @@ def render_text(r):
         L.append("段长-归属可靠率")
         for k, b in at["by_duration"].items():
             L.append(f"   {k:<10} n={b['n']:<4} 一致率 {b['agree_rate']}")
+    if r.get("gate"):
+        L.append(render_gate(r["gate"]))
     if r["unlabeled_cards"]:
         L.append(f"（另有 {r['unlabeled_cards']} 张卡落在未标注句子上，未计入）")
     return "\n".join(L)

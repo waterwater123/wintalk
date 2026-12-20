@@ -40,6 +40,15 @@ CARD_SYS = """你是会议实时应答助手，服务于「我」（参会人）
 6. 不要虚构对话里没有出现过的数字或事实。T3 时 answer/flaw/script 留空。
 7. 【合并规则】如果【对方刚说】这句与【上一张卡的问题】其实是**同一个问题的两半**（对方把一句话拆开说、或先说主体再补条件、时间上紧接），则 "merge": true，"merged_question" 与 "question" 都写合并后的完整问题，answer 必须覆盖合并后问题的**全部**子问；否则 merge=false。"""
 
+GATE_SYS = """你只做一件事：判断「对方刚说」这句是否需要参会人「我」回应。
+
+档位定义（与应答卡完全一致，不要自行改口径）：
+T1a=有确定答案（事实/数字/定义）；T1b=需要立场或反驳；T2=开放问题；
+T3=不需要我回应（陈述、附和、闲聊、问别人）。
+
+只输出档位代码本身（如 T3），不要 JSON、不要解释、不要标点。"""
+
+
 SUMMARY_SYS = """下面是刚结束的一场两人对话的转写（说话人：我 / 对方）。请输出 JSON：
 {"minutes":["会议纪要要点（3-5条，每条≤40字）"],"todos":["待办（≤4条）"],"pending":["待核实的问题（≤3条）"]}
 只输出 JSON。"""
@@ -78,10 +87,10 @@ def load_key(path, name=None):
     return ""
 
 
-def chat(messages, api_key, max_tokens=700, timeout=60):
+def chat(messages, api_key, max_tokens=700, timeout=60, temperature=0.3):
     """返回 (text, ttfc_ms, total_ms)。"""
     payload = {"model": DS_MODEL, "messages": messages, "max_tokens": max_tokens,
-               "temperature": 0.3, "stream": True, "thinking": {"type": "disabled"}}
+               "temperature": temperature, "stream": True, "thinking": {"type": "disabled"}}
     req = urllib.request.Request(
         DS_URL, data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
@@ -172,6 +181,21 @@ def _card_prompt(context_lines, text, glossary="", prev_question="", extra="",
         parts.append("【我补充的要求】\n" + extra)
     parts.append(f"\n【对方刚说】\n对方：{text}")
     return "\n\n".join(parts)
+
+
+def judge_tier(context_lines, text, api_key, timeout=8):
+    """门控：只判档位、输出极短，用来省掉「生成整张卡再丢掉」那次往返。
+
+    与 make_card 共用 ADR-0013 的 T1a/T1b/T2/T3 口径。返回 (tier|None, ttfc_ms, total_ms)。
+    判不出来（返回 None）或抛异常时，调用方**必须按放行处理**（fail-open）：
+    门控是优化，不许它决定丢卡。
+    """
+    ctx = "\n".join(context_lines[-3:]) or "（无）"
+    user = f"【最近对话】\n{ctx}\n\n【对方刚说】\n对方：{text[:300]}"
+    msgs = [{"role": "system", "content": GATE_SYS}, {"role": "user", "content": user}]
+    out, ttfc, total = chat(msgs, api_key, max_tokens=8, timeout=timeout, temperature=0.0)
+    m = re.search(r"T1[AB]|T[23]", (out or "").upper())
+    return (m.group(0) if m else None), ttfc, total
 
 
 def make_card(context_lines, text, api_key, glossary="", prev_question="", extra="",

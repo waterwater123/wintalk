@@ -73,6 +73,9 @@ def main():
                     help="模型目录（相对当前目录）：ASR 模型文件夹与 silero_vad_v5.onnx 所在位置")
     ap.add_argument("--keys", default="keys.env",
                     help="API key 文件（读 WIN_TALK_API_KEY，兼容旧名 KEY_DS）")
+    ap.add_argument("--gate", choices=["off", "shadow", "on"], default="off",
+                    help="档位门控：off=不启用；shadow=只记录不拦截（用来量门控准不准）；"
+                         "on=T3 直接跳过整卡生成，省下约 2 秒/句的往返")
     ap.add_argument("--no-llm", action="store_true",
                     help="不调用答案模型：只做转写与归属，不出应答卡与纪要")
     ap.add_argument("--store-dir", default="", help="固定存盘目录（声纹/术语/会前准备/录音），默认 ~/.wintalk")
@@ -108,7 +111,8 @@ def main():
     # 会前准备：主题 / 背景材料 / Obsidian vault
     prep = Prep(store_dir=store_dir, terms=terms)
 
-    session = Session(hub, api_key, out_dir, enable_llm=not args.no_llm, voiceprint=vp)
+    session = Session(hub, api_key, out_dir, enable_llm=not args.no_llm, voiceprint=vp,
+                    gate_mode=args.gate)
     session.terms = terms
     session.prep = prep
     session.known = KnownVoices(store_dir / "voices.json")   # 已命名的声音（本机）
