@@ -2,6 +2,8 @@
 
 日期：2026-12-18 · 状态：已接受
 
+> English: [docs/adr/en/0004-rebuttal-requires-verbatim-evidence.md](en/0004-rebuttal-requires-verbatim-evidence.md)
+
 ## 背景
 需求："及时发现对方观点中的不足/错误，帮我组织语言反驳"。
 学术现状（2026-12 检索）：端到端自动事实核查在**书面语、给足时间、有网络证据**的最好成绩为

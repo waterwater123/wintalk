@@ -2,6 +2,8 @@
 
 日期：2026-12-18 · 状态：已接受
 
+> English: [docs/adr/en/0010-defer-screen-sharing-privacy.md](en/0010-defer-screen-sharing-privacy.md)
+
 ## 背景
 界面确定为**左右双栏的常规尺寸主窗口**（ADR-0005 v2）后，需要明确一个边界：
 主要使用场景之一是在本机用微信/钉钉/腾讯会议开会，而共享屏幕是常见动作。

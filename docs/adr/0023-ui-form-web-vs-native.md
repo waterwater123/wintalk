@@ -2,6 +2,8 @@
 
 日期：2026-12-18 · 状态：已接受（按 ADR-0022 §22.5 属"可调整的实现选择"，已确认"先给建议，按建议做，做出来再看"）
 
+> English: [docs/adr/en/0023-ui-form-web-vs-native.md](en/0023-ui-form-web-vs-native.md)
+
 ## 决策
 - **UI = 本地 Web 应用**：Python 主干同时提供 HTTP + SSE，浏览器打开 `http://127.0.0.1:<port>/`。
 - **不写原生客户端**（不做 Swift/AppKit 窗口壳、不做 WKWebView 打包）。

@@ -2,6 +2,8 @@
 
 日期：2026-12-18 · 状态：已接受
 
+> English: [docs/adr/en/0003-python-core-swift-audio-helper.md](en/0003-python-core-swift-audio-helper.md)
+
 ## 背景
 需在"实时音频框架能力"与"模型迭代速度"之间选主干语言。本机实测：
 
