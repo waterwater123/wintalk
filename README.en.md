@@ -112,6 +112,8 @@ system audio + microphone (Swift capture helper → NDJSON)
       ↓
 VAD segmentation → streaming ASR (local paraformer, Chinese/English bilingual)
       ↓
+incremental text (appears while they are still speaking, a median of 4.8s before the final result)
+      ↓
 term correction (repairs proper nouns chopped up by the segmenter)
       ↓
 speaker attribution (voiceprint + three-state decision / online clustering in single-mic mode)
@@ -152,6 +154,7 @@ post-meeting minutes + missed-cue checklist
 - **macOS only:** the capture layer depends on CoreAudio / AVAudioEngine.
 - **Network required:** answer cards are unavailable offline (transcription and attribution stay local).
 - **Single-mic mode depends on the voiceprint:** in testing roughly **20% of the other side's questions are missed**, and those cards are labelled "attribution = voiceprint verdict". That figure comes from **one meeting with one female counterpart**; measured against a human transcript, segment length turns out to dominate (two windows of the same 1-second utterance only reach 0.44 similarity, 5 seconds reaches 0.90), and the enrollment template must be recorded with **the same microphone you actually speak into, in the same room** — a different channel drops the discrimination margin from 0.33 to 0.05 (see `docs/adr/0018`).
+- **The transcript is rewritten as the speaker goes on:** the incremental text is a streaming-ASR intermediate, whose median similarity to the final text is **0.84** (not a verbatim prefix, especially for short segments). **The final text is the authoritative one**; the incremental text only buys time. `--no-partial` turns it off (saves roughly half the CPU).
 - **ASR character agreement is about 83%**, measured against a human transcript of the same meeting. Term-list correction and the `[square brackets]` marking are largely patching that upstream gap.
 - **The voiceprint dependencies must be version-matched:** `torchaudio` is frozen at 2.11.1 and requires `torch==2.11.0` (**there is no 2.11.1**); a torch/torchaudio version mismatch is a C++ ABI mismatch, which shows up as `Xbyak::Error` and an abort inside `libtorch_cpu` on `import torch`. `requirements.txt` now pins a working combination.
 - **No ASR-side hotword biasing yet:** the current streaming model does not support context biasing, so it is replaced by local term-list correction plus injecting the terms into the answer model.

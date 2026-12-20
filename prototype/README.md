@@ -48,6 +48,7 @@ python -m wintalk.cli --source replay --file sample.wav --speed 10
 #   --no-record      完全不落盘音频（默认保留最近一次会议的双轨录音）
 #   --no-llm         只做转写与归属，不出应答卡（无需 API key）
 #   --no-voiceprint  不加载声纹模型，麦克风轨不做「我 vs 环境」判定
+#   --no-partial     关闭增量文本（左栏不等段结束才出字；省约一半 CPU）
 #   --store-dir DIR  自定义数据目录（默认 ~/.wintalk）
 ```
 
