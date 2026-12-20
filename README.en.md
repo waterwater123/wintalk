@@ -58,6 +58,7 @@ pip install -r prototype/requirements.txt
 
 Tested environment: Python 3.11.14 on macOS (Apple Silicon); versions are pinned in `requirements.txt`.
 `modelscope / torch / torchaudio` are only used by the voiceprint path — skip them if you do not need speaker attribution, and start with `--no-voiceprint`.
+> `torch` does not install cleanly into a fresh venv on macOS arm64 (`Xbyak::Error`). The voiceprint path can use sherpa-onnx's bundled CAM++ ONNX weights instead — see `docs/adr/0018` §18.8.
 
 **2. Get the ASR models** (about 1 GB, not committed)
 
@@ -134,7 +135,7 @@ post-meeting minutes + missed-cue checklist
 
 **4. Stance boundaries: strategic phrasing always leaves a trace.** Factual content requires a source; strategic or speculative content (how to concede, how to counter-question) is wrapped in `[square brackets]` so it stays visible alongside the facts.
 
-**5. Two capture modes: dual-track vs single-mic.** When the other side's voice passes through this machine, use dual-track (the track *is* the identity, and it is the most accurate). When it does not (for example a phone on speaker), switch to single-mic: the voiceprint removes you, and the remaining segments are clustered online into "counterpart A/B/C".
+**5. Two capture modes: dual-track vs single-mic.** When the other side's voice passes through this machine, use dual-track (the track *is* the identity, and it is the most accurate). When it does not (for example a phone on speaker), switch to single-mic: the voiceprint removes you, and the remaining segments are clustered online into "counterpart A/B/C". In single-mic mode the voiceprint only decides identity for segments of **at least 1.5 seconds** (shorter ones carry prosody rather than timbre) and such cards are labelled "attribution = voiceprint verdict".
 
 ## Privacy and data
 
@@ -150,7 +151,9 @@ post-meeting minutes + missed-cue checklist
 - **v0.3 prototype, not a product:** no installer, no code signing, no auto-update.
 - **macOS only:** the capture layer depends on CoreAudio / AVAudioEngine.
 - **Network required:** answer cards are unavailable offline (transcription and attribution stay local).
-- **Single-mic mode depends on the voiceprint:** in testing roughly **20% of the other side's questions are missed**, and those cards are labelled "attribution = voiceprint verdict".
+- **Single-mic mode depends on the voiceprint:** in testing roughly **20% of the other side's questions are missed**, and those cards are labelled "attribution = voiceprint verdict". That figure comes from **one meeting with one female counterpart**; measured against a human transcript, segment length turns out to dominate (two windows of the same 1-second utterance only reach 0.44 similarity, 5 seconds reaches 0.90), and the enrollment template must be recorded with **the same microphone you actually speak into, in the same room** — a different channel drops the discrimination margin from 0.33 to 0.05 (see `docs/adr/0018`).
+- **ASR character agreement is about 83%**, measured against a human transcript of the same meeting. Term-list correction and the `[square brackets]` marking are largely patching that upstream gap.
+- **A fresh install is currently broken:** the pinned `torch==2.16.0` crashes on import under macOS arm64 (`Xbyak::Error`). The voiceprint path can use sherpa-onnx's bundled CAM++ ONNX weights instead (see `docs/adr/0018` §18.8).
 - **No ASR-side hotword biasing yet:** the current streaming model does not support context biasing, so it is replaced by local term-list correction plus injecting the terms into the answer model.
 - **No local fallback answer model:** the local-LLM path measured as feasible but is not wired in.
 - **Knowledge-base retrieval is keyword scoring**, not vector search.
