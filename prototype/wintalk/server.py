@@ -61,6 +61,10 @@ def make_handler(hub: Hub, session, stop_flag):
                 finally:
                     hub.unsubscribe(q)
                 return
+            if self.path == "/setup":
+                proto = UI_PATH.parent.parent
+                self._json({"items": session.setup_status(proto / "models", proto / "swift" / "capture")})
+                return
             if self.path == "/state":
                 self._json({"state": session.state, "minimal": session.minimal,
                             "cards": session.card_id, "utterances": len(session.history),

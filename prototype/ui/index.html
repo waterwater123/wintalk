@@ -226,6 +226,14 @@ button{padding:7px 13px;border-radius:9px}
 .speak2 .say{flex:1;font-size:16px;font-weight:600;color:#dbeafe;line-height:1.5}
 .refdiv{font-size:11px;color:var(--dim);margin:2px 0 8px;border-top:1px dashed var(--line);padding-top:8px}
 .card.locked{border-color:rgba(148,163,184,.5)}
+
+.srow{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid rgba(148,163,184,.12)}
+.sbadge{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+.sbadge.ok{background:rgba(34,197,94,.2);color:#4ade80}
+.sbadge.opt{background:rgba(148,163,184,.15);color:#94a3b8}
+.sbadge.warn{background:rgba(249,115,22,.2);color:#fb923c}
+.slab{font-size:13px;min-width:96px}
+.sdet{font-size:12px;color:var(--dim)}
 </style>
 </head>
 <body>
@@ -238,6 +246,7 @@ button{padding:7px 13px;border-radius:9px}
   <button class="hbtn" id="vpbtn" title="我的声纹：录音 / 档案 / 提示词 / 命名声音"><span class="ic">🎙</span>声纹</button>
   <button class="hbtn" id="prepbtn" title="会前准备：主题 / 背景材料 / Obsidian / 热词"><span class="ic">📋</span>会前准备<span class="ndot"></span></button>
   <button class="hbtn" id="termsbtn" title="术语表（热词）：切碎术语自动改回；G1|JVM 垃圾回收器 可加领域注"><span class="ic">🔤</span>术语表</button>
+  <button class="hbtn" id="setupbtn" title="设置状态总览：哪些配好了"><span class="ic">✅</span>状态</button>
   <button class="hbtn" id="panelbtn" title="会话面板 / 本场统计"><span class="ic">📊</span>会话面板</button>
   <button class="hbtn" id="foldbtn" title="折叠/展开右栏（⌘⌥H）"><span id="foldlabel">折叠右栏</span></button>
   <button class="primary" id="startbtn"><span class="ic">▶</span>开始会议</button>
@@ -410,6 +419,12 @@ button{padding:7px 13px;border-radius:9px}
   <div class="prow"><input id="vnsname" placeholder="如 王工 / 客户 / 面试官"><button id="vnsok">命名</button><button id="vnscancel">以后再说</button></div>
   <div style="color:var(--dim);font-size:12px;margin-top:8px">命名只影响左栏标签和纪要；不命名也能出卡（叫 对方 A/B/C）。</div>
 </div>
+<div class="pf" id="setup">
+  <h3>设置状态</h3>
+  <div class="sub">一眼看清哪些配好了。<span style="color:#4ade80">✓ 就绪</span> · <span style="color:#94a3b8">○ 可选未配</span> · <span style="color:#fb923c">⚠ 需处理</span></div>
+  <div id="setuplist"></div>
+  <div class="row2"><button id="setuprefresh">刷新</button><button id="setupclose">关闭</button></div>
+</div>
 <div class="drawer" id="drawer">
   <button class="close" id="drawerclose">关闭</button>
   <div id="drawerbody"></div>
@@ -424,7 +439,7 @@ let isRunning=false;
 function fmt(s){const m=Math.floor(s/60),ss=Math.floor(s%60);return String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0');}
 function startClock(){if(timer)clearInterval(timer);timer=setInterval(()=>{clock.textContent=fmt((Date.now()-t0)/1000);},500);}
 function esc(s){const d=document.createElement('div');d.textContent=s==null?'':s;return d.innerHTML;}
-function openPanel(id){['pf','vp','pp','tf','rg','vns'].forEach(x=>{const el=document.getElementById(x);if(el)el.style.display=(x===id)?'block':'none';});}
+function openPanel(id){['pf','vp','pp','tf','rg','vns','setup'].forEach(x=>{const el=document.getElementById(x);if(el)el.style.display=(x===id)?'block':'none';});}
 function fmtRich(s){return esc(s).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>');}
 
 function whoClass(ev){
@@ -1189,6 +1204,24 @@ async function loadVaults(){
   }catch(e){}
 }
 document.getElementById('ppTermsLink').onclick=()=>{openPanel('tf');loadTerms();};
+async function loadSetup(){
+  const box=document.getElementById('setuplist'); if(!box)return;
+  try{
+    const d=await (await fetch('/setup')).json();
+    const items=d.items||[];
+    const req=items.filter(i=>!i.optional);
+    const ready=req.filter(i=>i.ok).length;
+    let h=`<div style="font-size:13px;margin-bottom:10px;font-weight:600;color:${ready===req.length?'#4ade80':'#fbbf24'}">必需项 ${ready}/${req.length} 就绪</div>`;
+    items.forEach(i=>{
+      const badge=i.ok?'<span class="sbadge ok">✓</span>':(i.optional?'<span class="sbadge opt">○</span>':'<span class="sbadge warn">⚠</span>');
+      h+=`<div class="srow">${badge}<span class="slab">${esc(i.label)}</span><span class="sdet">${esc(i.detail)}</span></div>`;
+    });
+    box.innerHTML=h;
+  }catch(e){box.innerHTML='<div style="color:var(--dim)">加载失败</div>';}
+}
+document.getElementById('setupbtn').onclick=()=>{openPanel('setup');loadSetup();};
+document.getElementById('setupclose').onclick=()=>{document.getElementById('setup').style.display='none';};
+document.getElementById('setuprefresh').onclick=()=>loadSetup();
 // ============ 术语表（热词） ============
 const tf=document.getElementById('tf');
 document.getElementById('termsbtn').onclick=()=>{openPanel('tf');loadTerms();};
@@ -1252,7 +1285,7 @@ document.getElementById('rggo').onclick=()=>press(document.getElementById('rggo'
   return {msg:'重新回答完成'};
 });
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){rg.style.display='none';tf.style.display='none';pp.style.display='none';vp.style.display='none';
+  if(e.key==='Escape'){rg.style.display='none';tf.style.display='none';pp.style.display='none';vp.style.display='none';document.getElementById('setup').style.display='none';
     const fp=document.getElementById('fixpop'); if(fp) fp.style.display='none';}
 });
 
@@ -1289,7 +1322,7 @@ document.addEventListener('keydown',e=>{
   if(e.code==='Space'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
     const t=e.target;
     if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable))return;
-    if(['pf','vp','pp','tf','rg','vns'].some(id=>{const el=document.getElementById(id);return el&&el.style.display==='block';}))return;
+    if(['pf','vp','pp','tf','rg','vns','setup'].some(id=>{const el=document.getElementById(id);return el&&el.style.display==='block';}))return;
     const sb=document.getElementById('stopbtn'), st=document.getElementById('startbtn');
     if(sb&&sb.style.display!=='none'){e.preventDefault();sb.click();}
     else if(st&&st.style.display!=='none'){e.preventDefault();st.click();}

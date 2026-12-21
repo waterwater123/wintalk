@@ -467,3 +467,30 @@ class TestPrepVault(unittest.TestCase):
         self.assertEqual(p.vault_docs, [])          # 未索引
         p2 = Prep(store_dir=d)
         self.assertEqual(p2.vault, "/some/vault")   # 重开仍在
+
+
+class TestSetupStatus(unittest.TestCase):
+    """设置状态总览：必需/可选区分，状态正确。"""
+    def test_setup_status_items(self):
+        import tempfile
+        from pathlib import Path
+        from wintalk.hub import Hub
+        from wintalk.session import Session
+
+        class FakeVP:
+            me_refs = [1, 2, 3]
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "silero_vad_v5.onnx").write_text("x")
+        pf = tmp / "sherpa-onnx-streaming-paraformer-bilingual-zh-en"
+        pf.mkdir(); (pf / "encoder.int8.onnx").write_text("x")
+        s = Session(Hub(), "key", tmp, enable_llm=True)
+        s.vp = FakeVP()
+        items = s.setup_status(tmp, tmp / "capture")
+        by = {i["label"]: i for i in items}
+        self.assertTrue(by["ASR 模型"]["ok"])
+        self.assertFalse(by["SenseVoice 终稿"]["ok"])
+        self.assertTrue(by["SenseVoice 终稿"]["optional"])
+        self.assertFalse(by["采集助手"]["ok"])      # capture 文件不存在
+        self.assertTrue(by["答案模型 Key"]["ok"])
+        self.assertTrue(by["我的声纹"]["ok"])
+        self.assertIn("3 段", by["我的声纹"]["detail"])
