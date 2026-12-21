@@ -183,7 +183,7 @@ def main():
         p["refs"] = [v.tolist() for v in kept]
         p["quality"] = quality
         vp.save_profiles()
-        print("已覆盖当前档案「%s」" % p["name"])
+        label = "已覆盖当前档案「%s」" % p["name"]
     else:
         pid = vp.create_profile(args.name)
         vp.select_profile(pid)
@@ -191,7 +191,22 @@ def main():
         p["refs"] = [v.tolist() for v in kept]
         p["quality"] = quality
         vp.save_profiles()
-        print("已保存新档案「%s」（%d 段参考）" % (args.name, len(kept)))
+        label = "已保存新档案「%s」（%d 段参考）" % (args.name, len(kept))
+
+    # **一定要验一下真的落盘了**：save_profiles() 会把 OSError 静默吞掉，
+    # 目录不可写时它照样"成功"，但下次启动就没这个模板了（实测踩过）。
+    store = Path(vp._store_file)
+    try:
+        check = json.loads(store.read_text(encoding="utf-8"))
+        names = [x["name"] for x in check.get("profiles", [])]
+        if args.name not in names and not (args.replace and pid):
+            raise RuntimeError("档案没出现在 %s 里" % store)
+        print(label)
+        print("已落盘：%s" % store)
+    except Exception as e:
+        print("⚠️  %s 没能写进磁盘（%s）——目录可能不可写。" % (label, e))
+        print("   档案在内存里，但下次启动就没了。请检查 %s 的写权限。" % store.parent)
+        return
     print("\n下一步：开会前在界面上选这个档案。现在可以开始测试了。")
 
 
