@@ -337,6 +337,38 @@ class Session:
                          args=(worker, metrics, history, lines, sid, rec), daemon=True).start()
         return True
 
+    def setup_status(self, models_dir, capture_path):
+        """设置状态总览：每项 ok/optional/detail，供界面一眼看清哪些配好了。"""
+        from pathlib import Path
+        m = Path(models_dir)
+        sv = m / "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17"
+        pf = m / "sherpa-onnx-streaming-paraformer-bilingual-zh-en"
+        asr_ok = (m / "silero_vad_v5.onnx").exists() and (pf / "encoder.int8.onnx").exists()
+        sv_ok = (sv / "model.int8.onnx").exists()
+        cap_ok = Path(capture_path).exists()
+        refs = len(self.vp.me_refs) if self.vp else 0
+        known = self.known.list() if self.known else []
+        prep = self.prep
+        terms = self.terms.list() if self.terms else []
+        vault_docs = len(prep.vault_docs) if prep else 0
+        vault = prep.vault if prep else ""
+        topic = prep.topic if prep else ""
+        return [
+            {"label": "ASR 模型", "ok": asr_ok, "detail": "已就绪" if asr_ok else "缺失，运行 install.sh"},
+            {"label": "SenseVoice 终稿", "ok": sv_ok, "optional": True,
+             "detail": "已就绪" if sv_ok else "未装（可选，提升术语还原）"},
+            {"label": "采集助手", "ok": cap_ok, "detail": "已就绪" if cap_ok else "缺失，运行 install.sh"},
+            {"label": "答案模型 Key", "ok": bool(self.api_key),
+             "detail": "已配置" if self.api_key else "未配置（prototype/keys.env）"},
+            {"label": "我的声纹", "ok": refs > 0, "detail": f"已录 {refs} 段" if refs else "未录（「声纹」面板录制）"},
+            {"label": "常用的人", "ok": len(known) > 0, "optional": True,
+             "detail": f"{len(known)} 个" if known else "未录（可选）"},
+            {"label": "知识库", "ok": vault_docs > 0, "optional": True,
+             "detail": f"已索引 {vault_docs} 篇" if vault_docs else ("已选未索引" if vault else "未设置（可选）")},
+            {"label": "术语表", "ok": len(terms) > 0, "detail": f"{len(terms)} 条" if terms else "空"},
+            {"label": "会前主题", "ok": bool(topic), "optional": True, "detail": "已设" if topic else "未设（可选）"},
+        ]
+
     def generate_summary(self):
         """按需生成纪要（与停止解耦）。返回 {minutes,todos,pending}；无内容/失败给空。"""
         if not (self.enable_llm and self.lines):
