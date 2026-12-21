@@ -243,6 +243,10 @@
       「追加录音」往当前档案里加，不必重录。
     </div>
   </div>
+  <div class="pr" id="diagbox" style="display:none">
+    <div class="prt">识别条件诊断（字认不准时先看这里）</div>
+    <div id="diagbody" style="font-size:12px;color:var(--dim);line-height:1.8"></div>
+  </div>
   <div class="ok" id="pfok"></div>
   <div class="hint">
     · <b>录声纹请在安静环境、戴耳机</b>：录进去的背景音/别人的声音会污染模板。
@@ -624,6 +628,22 @@ function handleLevel(ev){
 function handle(ev){
   switch(ev.type){
     case 'level': handleLevel(ev);break;
+    case 'diag': {
+      const box=document.getElementById('diagbox'), body=document.getElementById('diagbody');
+      if(!box||!body) break;
+      box.style.display='block';
+      const cross=Math.round((ev.cross_ratio||0)*100);
+      let h='<div>麦克风轨：<b>'+Math.round(ev.mic_total)+'s</b>（我 '+Math.round(ev.mic_me)+
+           's · 别人 '+Math.round(ev.mic_other)+'s，串音 <b>'+cross+'%</b>）</div>';
+      h+='<div>系统音轨（对方）：<b>'+Math.round(ev.sys_voice)+'s</b>'+
+         (ev.sys_voice<0.5?'　<span style="color:#fbbf24">没收到对方的声音</span>':'　<span style="color:#4ade80">已收到</span>')+'</div>';
+      h+='<div>识别到的其他说话人：<b>'+(ev.other_people||0)+'</b> 个</div>';
+      if(ev.advice&&ev.advice.length){
+        h+='<div style="margin-top:6px;color:#fbbf24">'+ev.advice.map(a=>'· '+esc(a)).join('<br>')+'</div>';
+      }
+      body.innerHTML=h;
+      break;
+    }
     case 'enrolling': {document.getElementById('pfok').textContent='正在录你的声音，请正常说话…';toast('🎙 正在录音，请朗读选中的句子');break;}
     case 'enrolled': {
       const pn=ev.profile?ev.profile.name:'';

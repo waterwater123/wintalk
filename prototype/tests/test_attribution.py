@@ -168,3 +168,51 @@ class TestClusterLevelAttribution(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRecognitionDiagnostics(unittest.TestCase):
+    """识别条件诊断：为什么字认不准 → 让界面看得见串音和双轨可用性。
+
+    依据（2026-12-21 同源对照实测）：
+        流式 paraformer 77.4% vs Whisper large-v3-turbo 78.4%
+    ⇒ 换模型没用（30 倍大的模型只 +1%），瓶颈是**音频**。
+    所以产品必须让人看见"我录到的音频条件"，而不是让人以为换模型就能准。
+    """
+
+    def _session(self):
+        from wintalk.session import Session
+
+        class Hub:
+            def __init__(self):
+                self.events = []
+
+            def publish(self, ev):
+                self.events.append(ev)
+
+        s = Session(Hub(), "", "/tmp/wintalk-test-out", enable_llm=False)
+        return s
+
+    def test_diag_reports_crosstalk_and_missing_sys_audio(self):
+        s = self._session()
+        s.diag["mic_total"] = 100.0
+        s.diag["mic_me"] = 60.0
+        s.diag["mic_other"] = 40.0
+        s.diag["sys_voice"] = 0.0
+        d = s._publish_diag(force=True)
+        self.assertAlmostEqual(d["cross_ratio"], 0.4, places=2)
+        # 系统音轨没有对方 → 必须提示"只能靠麦克风录整个房间"
+        self.assertTrue(any("系统音轨" in a for a in d["advice"]))
+        # 串音 40% > 25% → 必须提示串音 + 耳机
+        self.assertTrue(any("串音" in a for a in d["advice"]))
+        self.assertTrue(any("耳机" in a for a in d["advice"]))
+
+    def test_diag_says_sys_track_is_clean_when_available(self):
+        s = self._session()
+        s.diag["mic_total"] = 100.0
+        s.diag["mic_me"] = 95.0
+        s.diag["mic_other"] = 5.0
+        s.diag["sys_voice"] = 30.0
+        d = s._publish_diag(force=True)
+        self.assertTrue(any("干净音频" in a for a in d["advice"]))
+        # 串音很低 → 不该再抱怨串音
+        self.assertFalse(any("耳机" in a for a in d["advice"]))

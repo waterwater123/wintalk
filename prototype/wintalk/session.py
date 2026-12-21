@@ -128,6 +128,11 @@ class Session:
         self._alert_seen = {}      # code → {t, count}：同类告警去重（别刷屏）
         self._suggest_seen = {}    # (kind, cid) → ts：命名建议的节流
         self._cluster_identity = {}   # cid → (identity, label)：标签变化时回改旧句
+        # 识别条件诊断（为什么字会认不准）：系统音轨有没有对方 + 麦克风轨串进多少别人
+        self.diag = {"sys_voice": 0.0, "mic_me": 0.0, "mic_other": 0.0,
+                     "mic_total": 0.0, "clusters": 0}
+        self._sys_voice_s = 0.0
+        self._diag_published = 0.0
 
     # ---------- 状态 ----------
     def _set_state(self, s, **extra):
@@ -227,6 +232,9 @@ class Session:
             self.last_mode_hint = 0.0
             self.history = []
             self.lines = []
+            self.diag = {"sys_voice": 0.0, "mic_me": 0.0, "mic_other": 0.0,
+                         "mic_total": 0.0, "clusters": 0}
+            self._sys_voice_s = 0.0
             self.llm_q = queue.Queue()
             self.active = True
             self.preflight = False
@@ -295,6 +303,10 @@ class Session:
     def start_preflight(self):
         self.preflight = True
         self.state = "preflight"
+        self.diag = {"sys_voice": 0.0, "mic_me": 0.0, "mic_other": 0.0,
+                     "mic_total": 0.0, "clusters": 0}
+        self._sys_voice_s = 0.0
+        self._publish_diag()
         if self.on_capture_toggle:
             try:
                 self.on_capture_toggle()
@@ -985,6 +997,46 @@ class Session:
         if changed:
             self.hub.publish({"type": "people", "people": self.people()})
 
+    def _publish_diag(self, force=False):
+        """把"识别条件"诊断结果推给界面。
+
+        为什么要有这个：**实测（2026-12-21，同源对照）表明换 ASR 模型没用**
+        （流式 paraformer 77.4% vs Whisper large-v3-turbo 78.4%），
+        字准率的瓶颈是**音频**——麦克风把整个房间都收进去了。
+        所以界面必须让人看见"我现在录到的音频条件"，并给出可执行建议，
+        而不是让人以为换个模型就能准。
+        """
+        d = self.diag
+        total = max(d["mic_total"], 1e-6)
+        cross = d["mic_other"] / total
+        d["clusters"] = self.attributor.other_count()
+        advice = []
+        if d["sys_voice"] < 0.5 and d["mic_total"] > 3:
+            advice.append("系统音轨没有对方的声音 → 对方不在你这台 Mac 上出声，"
+                          "你只能靠麦克风录整个房间（串音，识别会打折）。")
+            advice.append("让对方用自己的电脑/手机参会并共享音频，或改用耳机，"
+                          "能明显提高准确率。")
+        elif d["sys_voice"] >= 0.5:
+            advice.append("系统音轨收到对方的声音 → 对方的话是干净音频，识别质量最好。")
+        if cross > 0.25:
+            advice.append("麦克风轨里 %.0f%% 是别人的声音（串音）。" % (cross * 100))
+            advice.append("头戴耳机可以让你自己的声音干净、不与别人混在一起。")
+        # 节流：每 2 秒最多推一次，别刷屏
+        now = time.time()
+        if not force and self._diag_published and now - self._diag_published < 2.0:
+            return None
+        self._diag_published = now
+        payload = {"type": "diag",
+                   "sys_voice": round(d["sys_voice"], 1),
+                   "mic_total": round(d["mic_total"], 1),
+                   "mic_me": round(d["mic_me"], 1),
+                   "mic_other": round(d["mic_other"], 1),
+                   "cross_ratio": round(cross, 3),
+                   "other_people": d["clusters"],
+                   "advice": advice}
+        self.hub.publish(payload)
+        return payload
+
     def people(self):
         """界面上显示：屋里一共几个人、分别是谁。"""
         self.attributor.resolve()
@@ -1060,6 +1112,15 @@ class Session:
                 self._line_uids[uid] = len(self.lines) - 1
             if track == "mic" and samples is not None:
                 self._keep_segment(uid, samples)
+                # 串音统计：麦克风轨里"不是我"的声音占多少（识别不准的主因）
+                self.diag["mic_total"] += max(t1 - t0, 0.0)
+                if cid is not None:
+                    c = self.attributor.get(cid)
+                    if c is not None and c.identity == ME:
+                        self.diag["mic_me"] += max(t1 - t0, 0.0)
+                    elif c is not None and c.identity == OTHER:
+                        self.diag["mic_other"] += max(t1 - t0, 0.0)
+                self._publish_diag()
             if track == "mic" and conf == "other" and self.mode != "single":
                 # 双轨模式下这些片段留给"隐式提炼"；单麦模式已由聚类直接处理
                 self.pending_other.append({"uid": uid, "t0": t0, "text": text,
@@ -1076,6 +1137,7 @@ class Session:
         now = time.time()
         if track == "sys":
             self.last_sys_voice = now
+            self._sys_voice_s += max(t1 - t0, 0.0)
         elif track == "mic" and conf == "other":
             self.other_recent = [t for t in self.other_recent if now - t <= 60] + [now]
             self._maybe_hint_single_mic(now)
