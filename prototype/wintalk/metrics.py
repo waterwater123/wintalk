@@ -67,6 +67,10 @@ class Metrics:
         self.gate_recs.append(rec)
         self._w(rec)
 
+    def confirm(self, utt_id, label=""):
+        """✓ 确认当前判断正确 = 一条正样本校准（与 label/fix 的负样本纠正配对）。"""
+        self._w({"kind": "confirm", "utt_id": int(utt_id), "label": label})
+
     def rescue(self, utt_id, was_gated, tier=""):
         """人工点「是对方问的 → 出卡」救回一句。was_gated=True 说明这句曾被门控判为 T3
         跳过——那才是门控真正的净漏卡，是决定能不能开 on 的唯一依据。"""

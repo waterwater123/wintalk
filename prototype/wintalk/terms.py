@@ -16,12 +16,13 @@
 """
 import json
 import os
+import difflib
 import re
 
 # 从给的 8 道面试题里抽出的种子术语
 DEFAULT_TERMS = [
     "G1", "CMS", "JVM", "GC", "Spring", "MyBatis", "Redis", "MySQL", "Kafka",
-    "RAG", "AI 服务", "分页", "慢 SQL", "索引下推", "覆盖索引", "幂等键", "熔断",
+    "RAG", "AI 服务", "分页", "慢 SQL", "索引下推", "覆盖索引", "幂等键", "熔断", "OKR",
     "Token 计费", "模型网关", "批量写入", "循环依赖", "配置动态刷新", "执行计划",
     "文档切块", "召回过滤", "重平衡", "分布式锁",
 ]
@@ -92,9 +93,15 @@ class TermStore:
             alias, term = None, raw
         alias = (alias or "").strip() or None
         term = term.strip()
+        # 领域锚："G1|JVM 垃圾回收器" → 术语 G1，领域注 JVM 垃圾回收器。
+        # 注入答案模型时带上领域，防跨域瞎猜（CMS≠内容管理系统）。
+        domain = None
+        if "|" in term:
+            term, domain = term.split("|", 1)
+            term, domain = term.strip(), domain.strip() or None
         if not term:
             return False
-        self.entries.append({"raw": raw, "alias": alias, "term": term})
+        self.entries.append({"raw": raw, "alias": alias, "term": term, "domain": domain})
         if save:
             self.save()
         return True
@@ -182,7 +189,8 @@ class TermStore:
     # ---------- 给答案模型用 ----------
     def glossary(self, limit=40):
         """术语表文本，注入答案模型的提示词。"""
-        terms = [e["term"] for e in self.entries][:limit]
+        terms = [(e["term"] + "（" + e["domain"] + "）" if e.get("domain") else e["term"])
+                 for e in self.entries][:limit]
         aliases = [f"{e['alias']}→{e['term']}" for e in self.entries if e["alias"]][:20]
         lines = []
         if terms:
@@ -190,3 +198,20 @@ class TermStore:
         if aliases:
             lines.append("已知误写：" + "、".join(aliases))
         return "\n".join(lines)
+
+
+def pick_final(stream_text: str, final_text: str, dur: float) -> str:
+    """SenseVoice 终稿采纳闸（新录音24 A/B 实测后加）。
+
+    长段（≥1.5s）：离线整段重认显著更准（碎片词 -79%、补回吞字），分歧多为真纠错 → 采纳。
+    短段（<1.5s）且与流式文本严重分歧（相似率<0.35）：多半是嘈杂/串音段，
+    离线模型会 hallucinate 出流畅错句（实测 2 例，含粤语漂移）→ 保留流式的诚实碎片。
+    """
+    if not final_text:
+        return stream_text
+    if not stream_text:
+        return final_text if dur >= 1.0 else stream_text
+    if dur >= 1.5:
+        return final_text
+    r = difflib.SequenceMatcher(None, stream_text, final_text).ratio()
+    return final_text if r >= 0.35 else stream_text

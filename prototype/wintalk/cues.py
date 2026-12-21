@@ -61,3 +61,25 @@ def structure_hint(context_lines, text):
     if prev_mine:
         bits.append("上一轮是「我」在问，本句很可能是对它的回答")
     return "【结构提示】" + "；".join(bits) if bits else ""
+
+
+# 完整问句判定（提前断句用）：只有"看起来已经问完"才允许 0.3s 快切，
+# 其余仍走 0.6s 常规静音等待，不动已调好的防切碎参数。
+_Q_TAIL_WORDS = ("什么", "怎么", "怎样", "咋", "为啥", "为什么", "多少", "几点", "谁",
+                 "哪", "哪里", "哪个", "是不是", "能不能", "可不可以", "有没有",
+                 "行不行", "好不好", "要不要", "会不会", "用不用", "吗", "呢", "么")
+_CONTINUE_TAIL = ("和", "跟", "还有", "然后", "以及", "并且", "但是", "不过", "那",
+                  "所以", "因为", "如果", "就是", "比如", "包括", "或者", "还是")
+
+
+def question_complete(text: str) -> bool:
+    """partial 文本是否已构成完整问句。保守：结尾必须是疑问收束词且非续讲词。
+    无疑问尾词的真问句（如"多久能落地"）不触发快切，退回常规等待——宁慢勿碎。"""
+    t = (text or "").strip()
+    if len(t) < 6:
+        return False
+    if t.endswith(_CONTINUE_TAIL):
+        return False
+    if t.endswith(("？", "?")):
+        return True
+    return t.endswith(_Q_TAIL_WORDS) and bool(question_cues(t))

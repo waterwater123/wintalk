@@ -87,6 +87,10 @@ def make_handler(hub: Hub, session, stop_flag):
             if self.path == "/voices":
                 self._json(session.list_voices())
                 return
+            if self.path == "/prep/vaults":
+                from .prep import discover_vaults
+                self._json({"vaults": discover_vaults()})
+                return
             if self.path == "/prep":
                 pr = session.prep
                 self._json({
@@ -205,6 +209,14 @@ def make_handler(hub: Hub, session, stop_flag):
                 mode = session.set_mode(body.get("mode") or "dual")
                 self._json({"ok": True, "mode": mode})
                 return
+            if self.path == "/voice/enroll":
+                ok = session.start_enroll_other(body.get("name"), body.get("seconds", 15))
+                self._json({"ok": ok})
+                return
+            if self.path == "/voice/enroll/cancel":
+                session.cancel_enroll_other()
+                self._json({"ok": True})
+                return
             if self.path == "/voice/name":
                 ok = session.name_voice(body.get("id"), body.get("name"))
                 self._json({"ok": ok, "voices": session.list_voices()})
@@ -237,9 +249,16 @@ def make_handler(hub: Hub, session, stop_flag):
                 ok = session.fix_attribution(body.get("id"), bool(body.get("is_me")))
                 self._json({"ok": True, "applied": ok})
                 return
+            if self.path == "/utterance/confirm":
+                ok = session.confirm_label(body.get("id"))
+                self._json({"ok": ok})
+                return
             if self.path == "/card/regenerate":
                 card, ok = session.regenerate(body.get("text"), body.get("note") or "")
                 self._json({"ok": ok, "card": card})
+                return
+            if self.path == "/summary":
+                self._json({"ok": True, "summary": session.generate_summary()})
                 return
             if self.path == "/stop":
                 session.stop()

@@ -23,9 +23,9 @@
   #status.error .dot{background:var(--err);box-shadow:0 0 8px var(--err)}
   #clock{font-variant-numeric:tabular-nums;color:var(--dim);font-size:13px}
   .spacer{flex:1}
-  button{background:#243040;color:var(--fg);border:1px solid var(--line);border-radius:8px;
+  button{background:#334155;color:var(--fg);border:1px solid #43536b;border-radius:8px;
     padding:5px 12px;font-size:13px;cursor:pointer}
-  button:hover{background:#2c3a4d} button:disabled{opacity:.4;cursor:default}
+  button:hover{background:#475569} button:disabled{opacity:.4;cursor:default}
   main{display:flex;height:calc(100% - 52px);position:relative}
   .col{min-width:0;display:flex;flex-direction:column}
   .col.left{flex:1 1 auto;border-right:1px solid var(--line)}
@@ -89,6 +89,12 @@
            padding:0 4px;font-size:11px;line-height:16px}
   .row .k{color:var(--dim);white-space:nowrap;min-width:52px}
   .v.stance{font-weight:600;color:#fbbf24}
+  .v.opener{font-weight:600;color:#34d399}
+  .v.a{line-height:1.75}
+  .card strong{color:#f8fafc;font-weight:700}
+  .utt .ok,.utt .bad{cursor:pointer;margin-left:6px;color:var(--dim);font-size:12px}
+  .utt .ok:hover{color:#34d399}.utt .bad:hover{color:#f87171}
+  .utt .ok.done{color:#34d399}
   .row .v{flex:1}
   .flaw{color:#fca5a5}
   .src{font-size:11px;color:#7dd3fc;margin-top:4px}
@@ -148,26 +154,96 @@
   .toast.ok{border-color:rgba(34,197,94,.55);color:#bbf7d0}
   .toast.bad{border-color:rgba(239,68,68,.55);color:#fecaca}
   @keyframes tin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+
+/* ===== redesign overlay ===== */
+header{height:56px;gap:12px;padding:0 16px}
+.logo{font-size:16px;font-weight:700;letter-spacing:.3px}.logo b{color:#34d399}
+.rec{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--dim);padding:4px 12px;border:1px solid var(--line);border-radius:99px}
+.rec #status{display:inline-flex;align-items:center;gap:6px}
+.rec #clock{color:var(--fg);font-size:13px}
+.chip{font-size:12px;padding:3px 11px;border-radius:99px;border:1px solid var(--line);color:var(--dim)}
+.hbtn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 13px;border-radius:9px;font-size:13px}
+.hbtn .ic{font-size:15px;line-height:1}
+.hbtn .ndot{width:7px;height:7px;border-radius:50%;background:var(--warn);margin-left:2px;display:none}
+.hbtn.alert-on .ndot{display:inline-block}
+.primary{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 20px;border-radius:10px;font-size:14px;font-weight:600;border:1px solid}
+.primary .ic{font-size:13px}
+#startbtn.primary{background:rgba(34,197,94,.30);border-color:rgba(34,197,94,.75);color:#bbf7d0}
+#startbtn.primary:hover{background:rgba(34,197,94,.28)}
+#stopbtn.primary{background:rgba(239,68,68,.28);border-color:rgba(239,68,68,.7);color:#fecaca}
+#stopbtn.primary:hover{background:rgba(239,68,68,.26)}
+.nudge{display:flex;align-items:center;gap:10px;padding:8px 16px;font-size:13px;background:rgba(59,130,246,.10);border-bottom:1px solid rgba(59,130,246,.3);color:#bfdbfe}
+.nudge a{color:#93c5fd;font-weight:600;text-decoration:none;margin-left:auto;border:1px solid rgba(59,130,246,.5);border-radius:7px;padding:3px 12px;cursor:pointer;white-space:nowrap}
+.nudge a:hover{background:rgba(59,130,246,.18)}
+main{height:calc(100% - 56px)}
+body.has-nudge main{height:calc(100% - 56px - 37px)}
+.pfstatus{display:flex;gap:8px;margin:0 0 12px;flex-wrap:wrap}
+.utt{padding:9px 10px;border-radius:10px;align-items:flex-start;gap:10px}
+.utt:hover{background:#161c25}
+.who{font-size:12px;padding:2px 9px;border-radius:7px;display:inline-flex;gap:5px;align-items:center}
+.who .pen{opacity:.45;font-size:10px}
+.acts{display:flex;gap:6px;opacity:0;transition:opacity .12s;padding-top:1px;flex:none}
+.utt:hover .acts{opacity:1}
+.abtn{min-width:30px;height:28px;border-radius:7px;border:1px solid #43536b;background:#334155;color:var(--dim);cursor:pointer;font-size:14px;display:inline-flex;align-items:center;justify-content:center;padding:0 8px}
+.abtn:hover{background:#475569}
+.abtn.ok:hover{color:#4ade80;border-color:rgba(34,197,94,.6)}
+.abtn.bad:hover{color:#f87171;border-color:rgba(239,68,68,.6)}
+.abtn.ok.done{color:#4ade80;border-color:rgba(34,197,94,.6)}
+.abtn.txt{font-size:12px;color:#93c5fd}
+.abtn.txt:hover{border-color:var(--mine);color:#bfdbfe}
+.abtn.noq{color:var(--dim)}
+.card{border-radius:14px;padding:14px 16px;margin:12px 2px}
+.card.latest{border-color:rgba(52,211,153,.4);box-shadow:0 0 0 1px rgba(52,211,153,.15)}
+.chead{margin-bottom:10px}
+.cid{color:var(--dim);font-size:12px}
+.lat{margin-left:auto;color:var(--dim);font-size:11px;font-variant-numeric:tabular-nums}
+.q{font-size:15px;font-weight:600;line-height:1.5;margin-bottom:12px}
+.opener{display:flex;align-items:center;gap:12px;background:rgba(52,211,153,.10);border:1px solid rgba(52,211,153,.35);border-radius:11px;padding:12px 14px;margin-bottom:12px}
+.opener .lab{font-size:11px;color:#34d399;font-weight:700;border-right:1px solid rgba(52,211,153,.3);padding-right:12px;white-space:nowrap;line-height:1.35}
+.opener .say{flex:1;font-size:17px;font-weight:700;color:#d1fae5;line-height:1.45}
+.copy{flex:none;display:inline-flex;align-items:center;gap:5px;background:rgba(52,211,153,.30);border:1px solid rgba(52,211,153,.5);color:#a7f3d0;border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer}
+.copy:hover{background:rgba(52,211,153,.45)}
+.stance{font-size:13px;color:#fbbf24;font-weight:600;margin-bottom:10px}
+.stance .k{color:var(--dim);font-weight:400;margin-right:6px}
+.points{font-size:13.5px;line-height:1.85;color:#d7dee6}
+.points strong{color:#fff;font-weight:700}
+.flaw{margin-top:10px;font-size:13px;color:#fca5a5;background:rgba(239,68,68,.08);border-left:3px solid rgba(239,68,68,.5);padding:7px 11px;border-radius:0 8px 8px 0}
+.script{margin-top:8px;font-size:13px;color:#fdba74}
+.cbar{display:flex;gap:8px;margin-top:13px;padding-top:11px;border-top:1px solid var(--line)}
+.cbtn{display:inline-flex;align-items:center;gap:6px;background:#334155;border:1px solid #43536b;color:var(--fg);border-radius:8px;padding:6px 13px;font-size:12.5px;cursor:pointer}
+.cbtn:hover{background:#475569;border-color:#3b82f6}
+.hint{font-size:12px;color:#93c5fd;margin-top:8px;background:rgba(59,130,246,.08);padding:6px 10px;border-radius:8px}
+button{padding:7px 13px;border-radius:9px}
+
+
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip-item{display:inline-flex;align-items:center;gap:5px;background:#182029;border:1px solid var(--line);border-radius:99px;padding:3px 5px 3px 11px;font-size:12.5px}
+.chip-item .x{cursor:pointer;color:var(--dim);border:none;background:none;font-size:14px;line-height:1;padding:1px 5px;border-radius:50%}
+.chip-item .x:hover{color:#f87171;background:rgba(239,68,68,.15)}
+
+.speak2{display:flex;align-items:center;gap:12px;background:rgba(59,130,246,.14);border:1px solid rgba(59,130,246,.45);border-radius:11px;padding:12px 14px;margin-bottom:12px}
+.speak2 .lab{font-size:11px;color:#93c5fd;font-weight:700;border-right:1px solid rgba(59,130,246,.35);padding-right:12px;white-space:nowrap;line-height:1.35}
+.speak2 .say{flex:1;font-size:16px;font-weight:600;color:#dbeafe;line-height:1.5}
+.refdiv{font-size:11px;color:var(--dim);margin:2px 0 8px;border-top:1px dashed var(--line);padding-top:8px}
+.card.locked{border-color:rgba(148,163,184,.5)}
 </style>
 </head>
 <body>
 <header>
-  <h1>WinTalk</h1>
-  <span class="pill" title="音频只在本机保存最近一次会议，用于分析问题">本地运行 · 只留最近一次录音</span>
-  <span class="pill" id="vppill">声纹：未选</span>
-  <span class="pill" id="modepill" title="双轨=声音在这台 Mac 上；单麦=声音不在 Mac 上（如手机外放）">双轨</span>
-  <span class="pill" id="peoplepill" title="按声纹聚类识别出在场的人。点开可以纠正某个人的身份">在场：识别中</span>
-  <span id="status"><span class="dot"></span><span id="statustext">连接中…</span></span>
-  <span id="clock">00:00</span>
+  <span class="logo">Win<b>Talk</b></span>
+  <span class="rec"><span id="status"><span class="dot"></span><span id="statustext">连接中…</span></span><span id="clock">00:00</span></span>
+  <span class="chip" id="modepill" title="采集模式">双轨</span>
   <span class="spacer"></span>
-  <button id="pfbtn" title="启动前测试声音：看两轨电平、录我的声音">测试声音</button>
-  <button id="termsbtn" title="术语表（热词）：ASR 切碎的术语自动改回">术语表</button>
-  <button id="prepbtn" title="会前准备：主题 / 背景材料 / Obsidian / 热词">会前准备</button>
-  <button id="foldbtn" title="折叠右栏（快捷键 ⌘⌥H）">折叠右栏</button>
-  <button id="panelbtn">会话面板</button>
-  <button id="startbtn" style="display:none">开始会议</button>
-  <button id="stopbtn">停止</button>
+  <button class="hbtn" id="pfbtn" title="启动前测试声音：看两轨电平、录我的声音"><span class="ic">🎚</span>声音自检</button>
+  <button class="hbtn" id="vpbtn" title="我的声纹：录音 / 档案 / 提示词 / 命名声音"><span class="ic">🎙</span>声纹</button>
+  <button class="hbtn" id="prepbtn" title="会前准备：主题 / 背景材料 / Obsidian / 热词"><span class="ic">📋</span>会前准备<span class="ndot"></span></button>
+  <button class="hbtn" id="termsbtn" title="术语表（热词）：切碎术语自动改回；G1|JVM 垃圾回收器 可加领域注"><span class="ic">🔤</span>术语表</button>
+  <button class="hbtn" id="panelbtn" title="会话面板 / 本场统计"><span class="ic">📊</span>会话面板</button>
+  <button class="hbtn" id="foldbtn" title="折叠/展开右栏（⌘⌥H）"><span id="foldlabel">折叠右栏</span></button>
+  <button class="primary" id="startbtn"><span class="ic">▶</span>开始会议</button>
+  <button class="primary" id="stopbtn" style="display:none"><span class="ic">⏹</span>停止会议</button>
 </header>
+<div id="prepNudge" class="nudge" style="display:none">💡 会前准备还是空的——填上你的项目要点 / 简历，「结合你的项目」这类问题才会按你的经历答，而不是只给定义。<a id="prepNudgeLink">去填写 →</a></div>
 <div id="toast"></div>
 <div id="alerts"></div>
 <main>
@@ -182,28 +258,23 @@
   </section>
 </main>
 <div class="pf" id="pf">
-  <h3>启动前 · 声音自检</h3>
-  <div class="sub">先确认两轨各收到什么：<b>系统音频轨 = 对方</b>，<b>麦克风轨 = 你</b>（若外放或环境有声音，会串进麦克风轨）。</div>
-  <div class="meter"><div class="lab"><span>系统音频（对方）</span><span id="db-sys">-99 dB</span></div><div class="bar"><i id="bar-sys"></i></div></div>
-  <div class="meter"><div class="lab"><span>麦克风（我）</span><span id="db-mic">-99 dB</span></div><div class="bar"><i id="bar-mic"></i></div></div>
+  <h3>声音自检</h3>
+  <div class="pfstatus"><span class="pill" id="peoplepill" title="按声纹聚类识别在场的人，点开可纠正">在场：识别中</span></div>
   <div class="row2">
     <button id="pfstart">开始自检</button>
     <button id="pfstop">结束自检</button>
-    <button id="enrollbtn">录我的声音（15 秒）</button>
     <button id="pfgo">开始会议</button>
     <button id="pfclose">关闭</button>
   </div>
+  <div class="sub">先确认两轨各收到什么：<b>系统音频轨 = 对方</b>，<b>麦克风轨 = 你</b>（若外放或环境有声音，会串进麦克风轨）。</div>
+  <div class="meter"><div class="lab"><span>系统音频（对方）</span><span id="db-sys">-99 dB</span></div><div class="bar"><i id="bar-sys"></i></div></div>
+  <div class="meter"><div class="lab"><span>麦克风（我）</span><span id="db-mic">-99 dB</span></div><div class="bar"><i id="bar-mic"></i></div></div>
   <div class="pr">
-    <div class="prt">会议的声音在哪里？（决定归属怎么判）</div>
-    <div class="row2" style="margin:4px 0 6px">
-      <button id="modeDual">双轨 · 声音在这台 Mac 上</button>
-      <button id="modeSingle">单麦 · 声音不在 Mac 上（手机外放等）</button>
-    </div>
+    <div class="prt">归属怎么判（自动，无需选择）</div>
     <div style="color:var(--dim);font-size:12px;line-height:1.7">
-      <b>双轨</b>：系统音轨=对方（轨即身份，最准），麦克风轨只判"是不是我"。<br>
-      <b>单麦</b>：只有麦克风，里面混着你 + 对方 + 环境音。系统先用<b>你的声纹</b>把你剔出去，
-      剩下的按声纹差别聚成 <b>对方 A / B / C</b> 并出卡；攒够后会建议你给某个声音命名（不需要提前录别人的声纹）。
-      归属由声纹判定，<b>可能出错</b>，卡片上会标出来。
+      线上的人走<b>系统音轨</b>，同屋的人走<b>麦克风聚类</b>，两路都出卡；外放时同一句话两路都收到，按内容<b>自动去重</b>。
+      麦克风里先用<b>你的声纹</b>把你剔出去，剩下的聚成 对方 A/B/C；命名过的人下次自动认得。
+      归属由声纹判定，<b>可能出错</b>，卡片会标出。
     </div>
   </div>
   <div class="pr">
@@ -213,22 +284,25 @@
       识别错了？点「这是我 / 不是我」→ <b>这个人说的所有话</b>一起改，不用逐句点。
     </div>
   </div>
-  <div class="pr">
-    <div class="prt">已命名的声音（本机保存，最多 10 个）</div>
-    <div id="voicelist" class="plist"></div>
+  <div class="pr" id="diagbox" style="display:none">
+    <div class="prt">识别条件诊断（字认不准时先看这里）</div>
+    <div id="diagbody" style="font-size:12px;color:var(--dim);line-height:1.8"></div>
   </div>
-  <div class="pr">
-    <div class="prt">「录我的声音」是做什么的？</div>
-    <div>录下 <b>你自己</b> 的 15 秒声音，做成一个「声纹模板」。之后麦克风轨里进来的每一句，
-      都会和这个模板比对：<span style="color:#4ade80">像你 → 标「我」</span>，
-      <span style="color:#cbd5e1">不像你 → 标「环境声」并排除出纪要</span>。
-      这解决的是「扬声器外放或环境有声音时，麦克风把别人的话当成我说的」。</div>
-    <div class="prt" id="prompthead" style="margin-top:10px">读哪几句？（共 8 句，连着读 4–6 句，<b>用你平时说话的语气</b>，别念稿）</div>
-    <div id="promptlist" class="plist"></div>
-    <div class="prow">
-      <input id="myprompt" placeholder="也可以自己加一句你常说的话…">
-      <button id="addprompt">加入</button>
-    </div>
+  <div class="ok" id="pfok"></div>
+  <div class="hint">
+    · <b>麦克风轨出现不是你说过的话</b> → 那是扬声器外放或环境音。<b>戴耳机</b>可解决；
+      也可以到「声纹」里录一段你的声音做模板，之后不匹配的声音会自动标成「环境声」并被过滤。<br>
+    · 系统音频轨没声音 → 对方不在你的电脑上出声（会议没共享音频），检查会议软件设置。
+  </div>
+</div>
+<div class="pf" id="vp">
+  <h3>我的声纹</h3>
+  <div class="pfstatus"><span class="pill" id="vppill">声纹：未选</span></div>
+  <div class="sub">录下 <b>你自己</b> 的声音做成模板：麦克风里 <span style="color:#4ade80">像你 → 标「我」</span>，
+    <span style="color:#cbd5e1">不像你 → 标「环境声」并排除出纪要</span>。解决外放/环境音被当成你说的。</div>
+  <div class="row2">
+    <button id="enrollbtn">录我的声音（15 秒）</button>
+    <button id="vpclose">关闭</button>
   </div>
   <div class="pr">
     <div class="prt">我的声纹档案（最多 3 个 · 固定存盘）</div>
@@ -243,23 +317,40 @@
       「追加录音」往当前档案里加，不必重录。
     </div>
   </div>
-  <div class="pr" id="diagbox" style="display:none">
-    <div class="prt">识别条件诊断（字认不准时先看这里）</div>
-    <div id="diagbody" style="font-size:12px;color:var(--dim);line-height:1.8"></div>
+  <div class="pr">
+    <div class="prt" id="prompthead">读哪几句？（共 8 句，连着读 4–6 句，<b>用你平时说话的语气</b>，别念稿）</div>
+    <div id="promptlist" class="plist"></div>
+    <div class="prow">
+      <input id="myprompt" placeholder="也可以自己加一句你常说的话…">
+      <button id="addprompt">加入</button>
+    </div>
   </div>
-  <div class="ok" id="pfok"></div>
+  <div class="pr">
+    <div class="prt">常用的人（录一次，以后会议自动认得）</div>
+    <div class="prow">
+      <input id="othername" placeholder="称呼，如 面试官 / 王工 / 客户">
+      <button id="otherenroll">录他的声音（15 秒）</button>
+    </div>
+    <div class="ok" id="otherok"></div>
+    <div style="color:var(--dim);font-size:12px;margin-top:6px">
+      让这个人对着麦克风正常说 15 秒。存好后下次他开口就自动叫出名字（与"已命名的声音"共用，最多 10 个）。
+    </div>
+  </div>
+  <div class="pr">
+    <div class="prt">已记住的人（本机保存，最多 10 个）</div>
+    <div id="voicelist" class="plist"></div>
+  </div>
+  <div class="ok" id="vpok"></div>
   <div class="hint">
     · <b>录声纹请在安静环境、戴耳机</b>：录进去的背景音/别人的声音会污染模板。
-      录完系统会自动做<b>一致性自检</b>（只保留彼此像的片段），若提示"不一致"请重录。<br>
-    · <b>麦克风轨出现不是你说过的话</b> → 那是扬声器外放或环境音。<b>戴耳机</b>可解决；
-      也可以录一段「我的声音」做声纹模板，之后不匹配的声音会自动标成「环境声」并被过滤。<br>
-    · 系统音频轨没声音 → 对方不在你的电脑上出声（会议没共享音频），检查会议软件设置。
+      录完系统会自动做<b>一致性自检</b>（只保留彼此像的片段），若提示"不一致"请重录。
   </div>
 </div>
 <div class="pf" id="pp">
   <h3>会前准备</h3>
   <div class="sub">开会前把背景交给助手：<b>主题</b>定立场，<b>材料 / Obsidian</b>给事实（会标来源），
     <b>热词</b>提高识别率。全部只在本机。</div>
+  <div class="row2"><button id="ppsave">保存</button><button id="ppclose">关闭</button></div>
   <div class="sect">
     <div class="prt">会议主题 / 目标</div>
     <textarea id="pptopic" rows="3" placeholder="例：今天要把把 A 方案那版签下来；不能被压到四周交付"></textarea>
@@ -275,6 +366,7 @@
   </div>
   <div class="sect">
     <div class="prt">Obsidian 知识库（可选 · 本机索引 · 不联网）</div>
+    <div id="ppvlist" class="chips"></div>
     <div class="prow">
       <input id="ppvault" placeholder="/path/to/your/ObsidianVault">
       <button id="ppvindex">索引</button>
@@ -282,26 +374,22 @@
     <div id="ppvstat" style="color:var(--dim);font-size:12px"></div>
   </div>
   <div class="sect">
-    <div class="prt">热词（会前补充）</div>
-    <div class="prow">
-      <input id="ppterm" placeholder="术语，如 项目名 / 人名">
-      <button id="pptermadd">加入</button>
-    </div>
-    <div id="ppterms" class="plist" style="max-height:170px;overflow:auto"></div>
+    <div class="prt">术语 / 热词</div>
+    <div style="color:var(--dim);font-size:12px;line-height:1.6">术语表统一管理（ASR 纠错 + 注入答案模型），不在这里重复维护。
+      <button class="cbtn" id="ppTermsLink" style="margin-top:6px">🔤 打开术语表</button></div>
   </div>
-  <div class="row2"><button id="ppsave">保存</button><button id="ppclose">关闭</button></div>
   <div class="ok" id="ppok"></div>
 </div>
 <div class="pf" id="tf">
   <h3>术语表（热词）</h3>
   <div class="sub">ASR 把术语切碎时自动改回（如 "c ms" → CMS、"batti" → batch），同时注入答案模型，
     让它先还原术语再作答。<br>写法：直接写术语（<b>CMS</b>）；或写「误写=正确写法」（<b>dnq=G1</b>）。</div>
+  <div class="row2"><button id="termclose">关闭</button></div>
   <div class="prow">
-    <input id="terminput" placeholder="输入术语，如 CMS / G1 / dnq=G1">
+    <input id="terminput" placeholder="术语，如 CMS / dnq=G1 / G1|JVM 垃圾回收器（|后为领域注）">
     <button id="termadd">加入</button>
   </div>
   <div id="termlist" class="plist" style="max-height:260px;overflow:auto"></div>
-  <div class="row2"><button id="termclose">关闭</button></div>
   <div class="ok" id="termok"></div>
 </div>
 <div class="pf" id="rg">
@@ -332,9 +420,12 @@ const statusEl=document.getElementById('status'), statusText=document.getElement
 const clock=document.getElementById('clock'), alertsBox=document.getElementById('alerts');
 const drawer=document.getElementById('drawer'), drawerBody=document.getElementById('drawerbody');
 let nLeft=0,nRight=0,t0=Date.now(),timer=null,cardIndex={};
+let isRunning=false;
 function fmt(s){const m=Math.floor(s/60),ss=Math.floor(s%60);return String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0');}
 function startClock(){if(timer)clearInterval(timer);timer=setInterval(()=>{clock.textContent=fmt((Date.now()-t0)/1000);},500);}
 function esc(s){const d=document.createElement('div');d.textContent=s==null?'':s;return d.innerHTML;}
+function openPanel(id){['pf','vp','pp','tf','rg','vns'].forEach(x=>{const el=document.getElementById(x);if(el)el.style.display=(x===id)?'block':'none';});}
+function fmtRich(s){return esc(s).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>');}
 
 function whoClass(ev){
   if(ev.conf==='unsure') return 'unsure';
@@ -348,34 +439,43 @@ function renderRow(div,ev,isPartial){
     ? (ev.track==='sys'?'对方':'我（待确认）')
     : ((ev.track==='mic' && ev.conf==='other') ? '疑似对方' : ev.speaker);
   const cueMark = (!isPartial && ev.cue) ? `<span class="cue" title="疑似提问（线索：${esc(ev.cue)}）">？</span>` : '';
-  const acts = (!isPartial && ev.track==='sys')
-    ? `<span class="ans" title="按这句要一张应答卡">答</span><span class="noq" title="这句不用我回应（记为一条标注，攒评测集用）">不用</span>`
-    : '';
-  const cidTip = (ev.cid!=null) ? ` title="声纹簇 #${ev.cid} · 相似度 ${ev.sim==null?'—':ev.sim}（阈值 0.45）。点一下可纠正这个人的身份"` : '';
-  div.innerHTML=`<span class="t">${fmt(ev.t0||0)}</span><span class="who ${whoClass(ev)}"${cidTip}>${esc(label)}</span>${cueMark}${acts}<span class="txt"></span>`;
+  let acts='';
+  if(!isPartial){
+    acts='<span class="acts">'
+      +'<button class="abtn ok" title="对：确认这个判断，帮系统校准">✓</button>'
+      +'<button class="abtn bad" title="错：点一下纠正">✗</button>'
+      +(ev.track==='sys'?'<button class="abtn txt ans" title="按这句要一张应答卡">答</button><button class="abtn txt noq" title="这句不用我回应（记一条标注）">不用</button>':'')
+      +'</span>';
+  }
+  const cidTip = (ev.cid!=null) ? ` title="声纹簇 #${ev.cid} · 相似度 ${ev.sim==null?'—':ev.sim}。点一下纠正这个人的身份"` : '';
+  div.innerHTML=`<span class="t">${fmt(ev.t0||0)}</span><span class="who ${whoClass(ev)}"${cidTip}>${esc(label)}<span class="pen">✎</span></span><span class="txt"></span>${cueMark}${acts}`;
   div.querySelector('.txt').textContent=ev.text||'';
   div.classList.toggle('partial', !!isPartial);
   if(isPartial) return;
   const badge=div.querySelector('.who');
-  if(!isPartial && ev.cid!=null){
+  if(ev.cid!=null){
     badge.style.cursor='pointer';
     badge.onclick=(e)=>{e.stopPropagation();askCluster(ev.cid, ev.speaker);};
   }
   if(ev.track==='mic'){
-    badge.title=(ev.speaker==='疑似对方')?'点一下：这是我 / 不是我 / 是对方问的（出卡）':'点一下纠正归属';
+    badge.title='点一下纠正归属：这是我 / 不是我 / 是对方问的';
     badge.onclick=(e)=>{e.stopPropagation();askFix(ev.id,badge);};
   } else {
     const tx=div.querySelector('.txt');
     tx.title='点一下改这句话（转写错了就改）';
+    tx.style.cursor='text';
     tx.onclick=()=>askEditText(ev.id,tx.textContent,tx);
   }
-  if(acts){
-    const ab=div.querySelector('.ans'), nb=div.querySelector('.noq');
-    ab.onclick=(e)=>{e.stopPropagation();post2('/utterance/card',{id:ev.id}).then(()=>toast('已按这句出卡'));};
-    nb.onclick=(e)=>{e.stopPropagation();
-      post2('/utterance/label',{id:ev.id,needs_response:false,text:ev.text||'',cue:ev.cue||''})
-        .then(()=>{nb.classList.add('done');toast('已记为「不用回应」');});};
-  }
+  const okb=div.querySelector('.ok'), bb=div.querySelector('.bad');
+  okb.onclick=(e)=>{e.stopPropagation();post2('/utterance/confirm',{id:ev.id}).then(()=>{okb.classList.add('done');toast('已确认，记一条校准');});};
+  bb.onclick=(e)=>{e.stopPropagation();
+    if(ev.track==='mic'){askFix(ev.id,bb);}
+    else{const tx=div.querySelector('.txt');askEditText(ev.id,tx.textContent,tx);}};
+  const ab=div.querySelector('.ans'), nb=div.querySelector('.noq');
+  if(ab) ab.onclick=(e)=>{e.stopPropagation();post2('/utterance/card',{id:ev.id}).then(()=>toast('已按这句出卡'));};
+  if(nb) nb.onclick=(e)=>{e.stopPropagation();
+    post2('/utterance/label',{id:ev.id,needs_response:false,text:ev.text||'',cue:ev.cue||''})
+      .then(()=>{nb.classList.add('done');toast('已记为「不用回应」');});};
 }
 // ---- 纠正"这个人是谁"：点一次改整簇（这个人说的所有话一起改）----
 function askCluster(cid, label){
@@ -529,31 +629,51 @@ function askFix(uid,el){
   };
 }
 const cardEls={};
+const lockedCards=new Set();
+function nearBottom(el){return el.scrollHeight-el.scrollTop-el.clientHeight<140;}
 function renderCard(div,ev){
   const tier=(ev.tier||'T2').replace(/[^A-Za-z0-9]/g,'');
   const mine=div.querySelector('.mine');
   const mineText=mine?mine.textContent:'';
-  let h=`<div class="chead"><span class="badge ${tier}">${esc(ev.tier)}</span>
-    <span style="color:var(--dim);font-size:12px">#${ev.id}</span>`;
+  const locked=lockedCards.has(ev.id);
+  let h=`<div class="chead"><span class="badge ${tier}">${esc(ev.tier)}</span><span class="cid">#${ev.id}</span>`;
+  if(locked) h+=`<span class="badge" style="background:rgba(148,163,184,.2);color:#cbd5e1">🔒 已锁定</span>`;
   if(ev.merged) h+=`<span class="badge" style="background:rgba(59,130,246,.2);color:#93c5fd">已合并</span>`;
   if(ev.regenerated) h+=`<span class="badge" style="background:rgba(236,72,153,.18);color:#f9a8d4">重答</span>`;
-  h+=`<span class="meta">首字 ${Math.round(ev.ttfc_ms||0)}ms · 共 ${Math.round(ev.total_ms||0)}ms</span></div><div class="q"></div>`;
-  if(ev.stance) h+=`<div class="row"><span class="k">判断</span><span class="v stance"></span></div>`;
-  if(ev.a) h+=`<div class="row"><span class="k">应答要点</span><span class="v a"></span></div>`;
-  if(ev.flaw) h+=`<div class="row"><span class="k">漏洞</span><span class="v flaw"></span></div>`;
-  if(ev.script) h+=`<div class="row"><span class="k">话术</span><span class="v script"></span></div>`;
+  h+=`<span class="lat">首字 ${Math.round(ev.ttfc_ms||0)}ms · 共 ${Math.round(ev.total_ms||0)}ms</span></div>`;
+  h+=`<div class="q"></div>`;
+  if(ev.opener) h+=`<div class="opener"><span class="lab">开口句<br>念①</span><span class="say"></span><button class="copy" data-act="copy-opener">⧉ 复制</button></div>`;
+  if(ev.script) h+=`<div class="speak2"><span class="lab">话术<br>接着念②</span><span class="say"></span><button class="copy" data-act="copy-script">⧉ 复制</button></div>`;
+  if(ev.stance||ev.a||ev.flaw) h+=`<div class="refdiv">以下供参考 · 不用照念</div>`;
+  if(ev.stance) h+=`<div class="stance"><span class="k">判断</span><span class="sv"></span></div>`;
+  if(ev.a) h+=`<div class="points"></div>`;
+  if(ev.flaw) h+=`<div class="flaw"></div>`;
+  if(ev.hint) h+=`<div class="hint">💡 ${esc(ev.hint)}</div>`;
   if(ev.sources&&ev.sources.length) h+=`<div class="src">来源：${esc(ev.sources.join('、'))}</div>`;
   if(ev.needs_verify) h+=`<div class="verify">含未查证的事实，已标注「待核实」</div>`;
   if(ev.regenerated&&ev.from_text) h+=`<div class="src">针对：${esc(ev.from_text.slice(0,60))}</div>`;
   if(ev.corrected) h+=`<div class="src" style="color:#f9a8d4">已按你的口头更正重答</div>`;
   if(ev.inferred) h+=`<div class="src" style="color:#c4b5fd">结合你的回答推断出的问题（直接说原话更准）</div>`;
   if(ev.owner_src) h+=`<div class="src" style="color:#fbbf24">提问人：${esc(ev.owner)}（${esc(ev.owner_src)}，可能误判）</div>`;
+  h+=`<div class="cbar"><button class="cbtn" data-act="copy-a">⧉ 复制答案</button><button class="cbtn" data-act="regen">↻ 重答</button><button class="cbtn" data-act="lock">${locked?'🔓 解锁':'🔒 锁定'}</button></div>`;
   div.innerHTML=h;
+  div.classList.toggle('locked',locked);
   div.querySelector('.q').textContent=ev.q||'';
-  if(ev.stance) div.querySelector('.stance').textContent=ev.stance;
-  if(ev.a) div.querySelector('.a').textContent=ev.a;
-  if(ev.flaw) div.querySelector('.flaw').textContent=ev.flaw;
-  if(ev.script) div.querySelector('.script').textContent=ev.script;
+  if(ev.opener) div.querySelector('.opener .say').textContent=ev.opener;
+  if(ev.script) div.querySelector('.speak2 .say').textContent=ev.script;
+  if(ev.stance) div.querySelector('.stance .sv').textContent=ev.stance;
+  if(ev.a) div.querySelector('.points').innerHTML=fmtRich(ev.a);
+  if(ev.flaw) div.querySelector('.flaw').innerHTML='漏洞：'+fmtRich(ev.flaw);
+  div.querySelectorAll('[data-act]').forEach(b=>{
+    b.onclick=(e)=>{e.stopPropagation();
+      const a=b.getAttribute('data-act');
+      if(a==='copy-opener'){copyText(ev.opener||'');}
+      else if(a==='copy-script'){copyText(ev.script||'');}
+      else if(a==='copy-a'){copyText((ev.a||'').replace(/\*\*/g,''));}
+      else if(a==='regen'){openRegen(ev.q||ev.a||'');}
+      else if(a==='lock'){ if(lockedCards.has(ev.id))lockedCards.delete(ev.id);else lockedCards.add(ev.id); renderCard(div,ev); bindCard(div,ev); }
+    };
+  });
   if(mineText){const d=document.createElement('div');d.className='src mine';
     d.style.color='#93c5fd';d.textContent=mineText;div.appendChild(d);}
 }
@@ -566,6 +686,8 @@ function bindCard(div,ev){
     }
     fetch('/click',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({card_id:ev.id})});
     cardIndex[ev.id]=(cardIndex[ev.id]||0)+1;
+    if(!lockedCards.has(ev.id)){lockedCards.add(ev.id);div.classList.add('locked');
+      const bd=div.querySelector('.chead'); if(bd&&!bd.querySelector('.lockbadge')){const b=document.createElement('span');b.className='badge lockbadge';b.style.cssText='background:rgba(148,163,184,.2);color:#cbd5e1';b.textContent='🔒 已锁定';bd.insertBefore(b,bd.children[2]);}}
   };
 }
 function addCard(ev){
@@ -574,13 +696,17 @@ function addCard(ev){
   renderCard(div,ev);bindCard(div,ev);
   cardEls[ev.id]=div;
   right.appendChild(div);nRight++;document.getElementById('cnt-right').textContent=nRight+' 张';
-  right.scrollTop=right.scrollHeight;
+  document.querySelectorAll('.card.latest').forEach(c=>c.classList.remove('latest'));div.classList.add('latest');
+  if(nearBottom(right)) right.scrollTop=right.scrollHeight;
 }
 function updateCard(ev){
   const div=cardEls[ev.id];
   if(!div){addCard(ev);return;}
+  if(lockedCards.has(ev.id)) return;   // 锁定卡不被合并改写，保护正在读的内容
   renderCard(div,ev);bindCard(div,ev);
+  document.querySelectorAll('.card.latest').forEach(c=>c.classList.remove('latest'));div.classList.add('latest');
   div.classList.add('flash');setTimeout(()=>div.classList.remove('flash'),900);
+  if(nearBottom(right)) right.scrollTop=right.scrollHeight;
 }
 function showAlert(ev){
   const d=document.createElement('div');d.className='alert '+ev.level;
@@ -644,7 +770,7 @@ function handle(ev){
       body.innerHTML=h;
       break;
     }
-    case 'enrolling': {document.getElementById('pfok').textContent='正在录你的声音，请正常说话…';toast('🎙 正在录音，请朗读选中的句子');break;}
+    case 'enrolling': {document.getElementById('vpok').textContent='正在录你的声音，请正常说话…';toast('🎙 正在录音，请朗读选中的句子');break;}
     case 'enrolled': {
       const pn=ev.profile?ev.profile.name:'';
       const q=ev.quality||{};
@@ -653,7 +779,7 @@ function handle(ev){
       if(v==='good') msg+=' 录音一致性良好，可以用。';
       else if(v==='warn') msg+=' ⚠️ 录音里混进了不一致的声音（可能是背景或他人），建议在安静环境重录。';
       else msg+=' ⚠️ 录到的有效语音太少，请重录。';
-      document.getElementById('pfok').textContent=msg;
+      document.getElementById('vpok').textContent=msg;
       toast(v==='good'?'✓ 声纹已保存':(v==='warn'?'⚠️ 录音质量存疑，建议重录':'⚠️ 没录到有效语音'));
       loadVPs();break;}
     case 'profile': loadVPs();break;
@@ -679,6 +805,9 @@ function handle(ev){
       break;
     }
     case 'voice_named': loadVoices();break;
+    case 'enrolling_other': {document.getElementById('otherok').textContent='正在录「'+ev.name+'」的声音，请他正常说话…';toast('🎙 正在录「'+ev.name+'」');break;}
+    case 'enrolled_other': {document.getElementById('otherok').textContent='已记住「'+ev.name+'」，下次自动认得。';toast('✓ 已记住「'+ev.name+'」','ok');loadVoices();break;}
+    case 'enroll_other_cancelled': {document.getElementById('otherok').textContent='';break;}
     case 'utterance': addUtterance(ev);break;
     case 'utterance_partial': addPartial(ev);break;
     case 'utterance_drop': dropPartial(ev);break;
@@ -693,6 +822,7 @@ function handle(ev){
     }
     case 'card': addCard(ev);break;
     case 'card_update': updateCard(ev);break;
+    case 'label_confirmed': {const d=document.getElementById('u'+ev.id); if(d){const o=d.querySelector('.ok'); if(o)o.classList.add('done');} break;}
     case 'mine': {
       const c=cardEls[ev.card_id];
       if(c){
@@ -730,8 +860,9 @@ function handle(ev){
       statusEl.className=ev.state==='running'?'running':(ev.state==='error'?'error':'');
       statusText.textContent=({idle:'未开始',starting:'启动中',running:'录制中',preflight:'自检中',stopping:'收尾中',stopped:'已停止',error:'出错'})[ev.state]||ev.state;
       const running = ev.state==='running'||ev.state==='preflight';
-      document.getElementById('stopbtn').style.display = running ? '' : 'none';
-      document.getElementById('startbtn').style.display = (running||ev.state==='stopping') ? 'none' : '';
+      isRunning=running; updateNudge();
+      if(ev.state==='stopping'){document.getElementById('stopbtn').style.display='none';document.getElementById('startbtn').style.display='none';}
+      else setRunningUI(running);
       if(ev.state==='running'){t0=Date.now();startClock();}
       if(ev.state==='stopped'){if(timer)clearInterval(timer);timer=null;}
       break;
@@ -747,18 +878,20 @@ function handle(ev){
     case 'minimal': document.body.classList.toggle('collapsed',!!ev.on);break;
     case 'stopped':
       statusEl.className='';statusText.textContent='已停止';
-      document.getElementById('stopbtn').disabled=true;
+      setRunningUI(false);
       openDrawer(ev.stats,ev.summary,ev.recording);break;
   }
+}
+function renderSummary(s){
+  const ul=a=>(a&&a.length)?'<ul>'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<div style="color:var(--dim)">（无）</div>';
+  return `${ul(s.minutes)}<h4>待办</h4>${ul(s.todos)}<h4>待核实</h4>${ul(s.pending)}`;
 }
 async function openDrawer(stats,summary,recording){
   drawer.style.display='block';
   let h='<h3>会话结束</h3>';
   if(recording) h+=`<h4>录音（只保留最近一次）</h4><div style="font-size:12px;color:var(--dim);word-break:break-all">`+esc(recording)+'</div>';
-  if(summary){
-    const ul=a=>(a&&a.length)?'<ul>'+a.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<div style="color:var(--dim)">（无）</div>';
-    h+=`<h4>纪要</h4>${ul(summary.minutes)}<h4>待办</h4>${ul(summary.todos)}<h4>待核实</h4>${ul(summary.pending)}`;
-  }
+  h+=`<h4>纪要</h4><div id="summaryBox">`+(summary?renderSummary(summary)
+    :`<button class="cbtn" id="genSummary">✍ 生成纪要</button><span style="color:var(--dim);font-size:12px;margin-left:8px">按需生成，停止时不自动调用</span>`)+`</div>`;
   if(stats){
     h+=`<h4>本场统计</h4><table>
       <tr><td>时长</td><td>${stats.duration_s}s</td></tr>
@@ -769,6 +902,13 @@ async function openDrawer(stats,summary,recording){
       <h4>漏报自查清单（这些句没出卡）</h4><ul id="missedlist"></ul>`;
   }
   drawerBody.innerHTML=h;
+  const gb=document.getElementById('genSummary');
+  if(gb) gb.onclick=()=>press(gb,async()=>{
+    const r=await post2('/summary',{});
+    if(!r.ok) return {msg:'生成失败',ok:false};
+    document.getElementById('summaryBox').innerHTML=renderSummary(r.summary||{});
+    return {msg:'纪要已生成'};
+  });
   if(stats){
     const ml=document.getElementById('missedlist');
     ml.innerHTML = (stats.missed_list||[]).map(m=>`<li>[${fmt(m.t0||0)}] ${esc(m.text)} <span style="color:var(--dim)">（${esc(m.reason)}）</span></li>`).join('') || '<li style="color:var(--dim)">（无）</li>';
@@ -776,7 +916,18 @@ async function openDrawer(stats,summary,recording){
 }
 document.getElementById('drawerclose').onclick=()=>drawer.style.display='none';
 const pf=document.getElementById('pf');
-document.getElementById('pfbtn').onclick=()=>{pf.style.display='block';loadPrompts();loadVPs();loadVoices();};
+document.getElementById('pfbtn').onclick=()=>{openPanel('pf');loadPeople();loadVoices();};
+const vp=document.getElementById('vp');
+document.getElementById('vpbtn').onclick=()=>{openPanel('vp');loadPrompts();loadVPs();loadVoices();};
+document.getElementById('vpclose').onclick=()=>{vp.style.display='none';};
+document.getElementById('otherenroll').onclick=()=>press(document.getElementById('otherenroll'),async()=>{
+  const n=document.getElementById('othername').value.trim();
+  if(!n) return {msg:'先写个称呼', ok:false};
+  const r=await post2('/voice/enroll',{name:n,seconds:15});
+  if(!r.ok) return {msg:'启动录音失败（声纹模型未加载？）', ok:false};
+  document.getElementById('othername').value='';
+  return {msg:'开始录「'+n+'」：请他正常说 15 秒'};
+});
 let promptData={prompts:[],hint:''};
 async function loadPrompts(){
   try{
@@ -857,18 +1008,26 @@ document.addEventListener('keydown',e=>{
     e.preventDefault();document.getElementById('foldbtn').click();
   }
 });
+function setRunningUI(running){
+  const sb=document.getElementById('stopbtn'), st=document.getElementById('startbtn');
+  sb.style.display=running?'':'none'; sb.disabled=false;
+  st.style.display=running?'none':'';
+}
 document.getElementById('stopbtn').onclick=()=>press(document.getElementById('stopbtn'),async()=>{
   await post2('/stop');
-  return {msg:'已停止，正在生成纪要…'};
+  setRunningUI(false);
+  return {msg:'已停止'};
 });
 document.getElementById('startbtn').onclick=()=>press(document.getElementById('startbtn'),async()=>{
   await post2('/start');
+  setRunningUI(true);
   return {msg:'会议已开始，正在录音'};
 });
 document.getElementById('panelbtn').onclick=()=>{openDrawer(null,null);toast('会话面板');};
 document.getElementById('foldbtn').onclick=()=>{
   document.body.classList.toggle('collapsed');
   const on=document.body.classList.contains('collapsed');
+  document.getElementById('foldlabel').textContent=on?'展开右栏':'折叠右栏';
   post2('/minimal',{on}).catch(()=>{});
   toast(on?'右栏已收起（⌘⌥H 恢复）':'右栏已展开');
 };
@@ -879,21 +1038,9 @@ document.getElementById('foldbtn').onclick=()=>{
 // ============ 单麦模式 / 说话人聚类 ============
 const vns=document.getElementById('vns');
 let suggestId=null;
-document.getElementById('modeDual').onclick=()=>press(document.getElementById('modeDual'),async()=>{
-  await post2('/mode',{mode:'dual'});return {msg:'已切到双轨：对方=系统音轨'};});
-document.getElementById('modeSingle').onclick=()=>press(document.getElementById('modeSingle'),async()=>{
-  await post2('/mode',{mode:'single'});return {msg:'已切到单麦：非我的声音将聚成 对方 A/B/C'};});
 function setModeUI(d){
-  const single = d.mode==='single';
-  document.getElementById('modepill').textContent = single ? '单麦' : '双轨';
-  document.getElementById('modepill').style.borderColor = single ? 'var(--warn)' : '';
-  document.getElementById('modepill').title = '当前采集模式：' + (single ? '单麦（对方声音不在本机）' : '双轨（对方声音在本机）');
-  const bd=document.getElementById('modeDual'), bs=document.getElementById('modeSingle');
-  bd.classList.toggle('ok', !single);
-  bs.classList.toggle('ok', single);
-  // 选中项打勾：悬停（变亮）不该看起来像"另一个选中态"
-  bd.textContent = (single ? '' : '✓ ') + '双轨 · 声音在这台 Mac 上';
-  bs.textContent = (single ? '✓ ' : '') + '单麦 · 声音不在 Mac 上（手机外放等）';
+  const pill=document.getElementById('modepill');
+  if(pill){pill.textContent='自动';pill.title='归属自动判定：线上人走系统音、同屋人走麦克风，回声自动去重';}
 }
 async function loadVoices(){
   try{
@@ -922,7 +1069,7 @@ document.getElementById('vnsok').onclick=()=>press(document.getElementById('vnso
 document.getElementById('vnscancel').onclick=()=>{vns.style.display='none';};
 // ============ 会前准备 ============
 const pp=document.getElementById('pp');
-document.getElementById('prepbtn').onclick=()=>{pp.style.display='block';loadPrep();};
+document.getElementById('prepbtn').onclick=()=>{openPanel('pp');loadPrep();loadVaults();};
 document.getElementById('ppclose').onclick=()=>{pp.style.display='none';};
 async function loadPrep(){
   try{
@@ -943,22 +1090,13 @@ async function loadPrep(){
       div.appendChild(sp);div.appendChild(del); box.appendChild(div);
     });
     if(!(d.docs||[]).length) box.innerHTML='<div style="color:var(--dim)">（还没有材料）</div>';
-    const tb=document.getElementById('ppterms'); tb.innerHTML='';
-    (d.terms||[]).forEach(t=>{
-      const div=document.createElement('div');
-      div.style.display='flex';div.style.alignItems='center';
-      const sp=document.createElement('span'); sp.style.flex='1'; sp.textContent=t;
-      const del=document.createElement('button'); del.textContent='×'; del.style.padding='1px 8px';
-      del.onclick=async()=>{await post2('/terms/remove',{text:t});loadPrep();};
-      div.appendChild(sp);div.appendChild(del); tb.appendChild(div);
-    });
-    if(!(d.terms||[]).length) tb.innerHTML='<div style="color:var(--dim)">（空）</div>';
   }catch(e){}
 }
 document.getElementById('ppsave').onclick=()=>press(document.getElementById('ppsave'),async()=>{
   await post2('/prep/topic',{topic:document.getElementById('pptopic').value});
   await post2('/prep/notes',{text:document.getElementById('ppnotes').value});
   document.getElementById('ppok').textContent='已保存。开会前点「开始会议」即可生效。';
+  updateNudge();
   return {msg:'会前准备已保存'};
 });
 document.getElementById('ppadd').onclick=()=>press(document.getElementById('ppadd'),async()=>{
@@ -988,15 +1126,6 @@ document.getElementById('ppvindex').onclick=()=>press(document.getElementById('p
   if(!r.ok) return {msg:r.error||'索引失败', ok:false};
   await loadPrep();
   return {msg:'已索引 '+r.count+' 篇'};
-});
-document.getElementById('pptermadd').onclick=()=>press(document.getElementById('pptermadd'),async()=>{
-  const v=document.getElementById('ppterm').value.trim();
-  if(!v) return {msg:'先输入术语', ok:false};
-  const r=await post2('/prep/terms',{text:v});
-  if(!r.ok) return {msg:'术语已存在', ok:false};
-  document.getElementById('ppterm').value='';
-  await loadPrep();
-  return {msg:'已加入热词'};
 });
 // ============ 声纹档案库（最多 3 个） ============
 async function loadVPs(){
@@ -1039,22 +1168,35 @@ document.getElementById('vpappend').onclick=()=>press(document.getElementById('v
   await loadVPs();
   return {msg:'追加录音：读 3–5 句提示词'};
 });
+async function loadVaults(){
+  const box=document.getElementById('ppvlist'); if(!box) return;
+  try{
+    const d=await (await fetch('/prep/vaults')).json();
+    box.innerHTML='';
+    (d.vaults||[]).forEach(v=>{
+      const chip=document.createElement('span');chip.className='chip-item';chip.style.cursor='pointer';chip.title=v.path;
+      const sp=document.createElement('span');sp.textContent=v.name;chip.appendChild(sp);
+      chip.onclick=()=>{document.getElementById('ppvault').value=v.path;toast('已选「'+v.name+'」，点「索引」生效');};
+      box.appendChild(chip);
+    });
+    if(!(d.vaults||[]).length) box.innerHTML='<span style="color:var(--dim);font-size:12px">未发现 Obsidian 库，可手动填路径</span>';
+  }catch(e){}
+}
+document.getElementById('ppTermsLink').onclick=()=>{openPanel('tf');loadTerms();};
 // ============ 术语表（热词） ============
 const tf=document.getElementById('tf');
-document.getElementById('termsbtn').onclick=()=>{tf.style.display='block';loadTerms();};
+document.getElementById('termsbtn').onclick=()=>{openPanel('tf');loadTerms();};
 document.getElementById('termclose').onclick=()=>{tf.style.display='none';};
 async function loadTerms(){
   try{
     const r=await fetch('/terms'); const d=await r.json();
-    const box=document.getElementById('termlist'); box.innerHTML='';
+    const box=document.getElementById('termlist'); box.innerHTML=''; box.className='chips';
     (d.terms||[]).forEach(t=>{
-      const div=document.createElement('div');
-      div.style.display='flex';div.style.alignItems='center';div.style.gap='6px';
-      const sp=document.createElement('span'); sp.style.flex='1'; sp.textContent=t;
-      const del=document.createElement('button'); del.textContent='×'; del.style.padding='1px 8px';
+      const chip=document.createElement('span'); chip.className='chip-item';
+      const sp=document.createElement('span'); sp.textContent=t;
+      const del=document.createElement('button'); del.className='x'; del.textContent='×'; del.title='删除 '+t;
       del.onclick=async()=>{await post2('/terms/remove',{text:t});loadTerms();toast('已删除 '+t);};
-      div.appendChild(sp);div.appendChild(del);
-      box.appendChild(div);
+      chip.appendChild(sp);chip.appendChild(del); box.appendChild(chip);
     });
     if(!(d.terms||[]).length) box.innerHTML='<div style="color:var(--dim)">（空）</div>';
   }catch(e){}
@@ -1104,16 +1246,57 @@ document.getElementById('rggo').onclick=()=>press(document.getElementById('rggo'
   return {msg:'重新回答完成'};
 });
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){rg.style.display='none';tf.style.display='none';pp.style.display='none';
+  if(e.key==='Escape'){rg.style.display='none';tf.style.display='none';pp.style.display='none';vp.style.display='none';
     const fp=document.getElementById('fixpop'); if(fp) fp.style.display='none';}
 });
 
+
+// ---- redesign helpers：复制 / 重答 / 会前准备提醒 / 空格快捷键 ----
+function copyText(t){
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(()=>toast('已复制到剪贴板','ok'),()=>fallbackCopy(t));
+  } else fallbackCopy(t);
+}
+function fallbackCopy(t){
+  const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';
+  document.body.appendChild(ta);ta.select();
+  try{document.execCommand('copy');toast('已复制到剪贴板','ok');}catch(e){toast('复制失败','bad');}
+  ta.remove();
+}
+function openRegen(text){
+  document.getElementById('rgtext').value=text;
+  document.getElementById('rgnote').value='';
+  document.getElementById('rgok').textContent='';
+  document.getElementById('rg').style.display='block';
+}
+async function updateNudge(){
+  const n=document.getElementById('prepNudge'); if(!n) return;
+  let empty=true;
+  try{const d=await (await fetch('/prep')).json(); empty=!(d.topic||d.notes||(d.docs&&d.docs.length));}catch(e){}
+  const show=isRunning&&empty;
+  n.style.display=show?'flex':'none';
+  document.body.classList.toggle('has-nudge',show);
+  const pb=document.getElementById('prepbtn'); if(pb) pb.classList.toggle('alert-on',empty);
+}
+document.getElementById('prepNudgeLink').onclick=()=>{openPanel('pp');loadPrep();loadVaults();};
+document.addEventListener('keydown',e=>{
+  if(e.code==='Space'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+    const t=e.target;
+    if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable))return;
+    if(['pf','vp','pp','tf','rg','vns'].some(id=>{const el=document.getElementById(id);return el&&el.style.display==='block';}))return;
+    const sb=document.getElementById('stopbtn'), st=document.getElementById('startbtn');
+    if(sb&&sb.style.display!=='none'){e.preventDefault();sb.click();}
+    else if(st&&st.style.display!=='none'){e.preventDefault();st.click();}
+  }
+});
+
 loadVoices();loadVPs();
+updateNudge();
 // 深链：#prep / #voice / #terms 直接打开对应面板（也便于分享当前状态）
 (()=>{const h=(location.hash||'').replace('#','');
-  if(h==='prep'){pp.style.display='block';loadPrep();}
-  else if(h==='voice'){pf.style.display='block';loadPrompts();loadVPs();loadVoices();}
-  else if(h==='terms'){tf.style.display='block';loadTerms();}
+  if(h==='prep'){openPanel('pp');loadPrep();loadVaults();}
+  else if(h==='voice'){openPanel('vp');loadPrompts();loadVPs();loadVoices();}
+  else if(h==='terms'){openPanel('tf');loadTerms();}
 })();
 const es=new EventSource('/events');
 es.onmessage=e=>handle(JSON.parse(e.data));
