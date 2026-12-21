@@ -17,6 +17,7 @@ Translation is in progress — the list below shows what is done so far.
 | 0026 | Voiceprint gating fixes (three states, adaptive thresholds, profiles) | [中文](../0026-voiceprint-gate-and-profile-library.md) |
 | 0029 | Pre-meeting preparation and local knowledge | [中文](../0029-premeeting-prep-and-local-knowledge.md) |
 | 0030 | Keep the most recent meeting recording | [中文](../0030-keep-last-meeting-recording.md) |
+| 0032 | Speaker attribution is decided per cluster, not per utterance | [中文](../0032-cluster-level-speaker-attribution.md) |
 
 ## Conventions used in the translations
 
