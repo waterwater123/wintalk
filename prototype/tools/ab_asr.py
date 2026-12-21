@@ -7,15 +7,16 @@
 """
 import sys, json, time, wave, re, difflib
 from pathlib import Path
-sys.path.insert(0, '/Users/arslan/work/wintalk/prototype')
+ROOT = Path(__file__).resolve().parent.parent   # prototype/
+sys.path.insert(0, str(ROOT))
 import numpy as np
 import sherpa_onnx
 from wintalk.asr import build_recognizer, build_final_recognizer, TrackASR, SR
 from wintalk.cues import question_cues
 from wintalk.speaker import Clusterer
 
-MODELS = Path('/Users/arslan/work/wintalk/prototype/models')
-OUT = Path('/Users/arslan/work/wintalk/prototype/out/ab-rec24.json')
+MODELS = ROOT / "models"
+OUT = ROOT / "out" / "ab-rec24.json"
 
 AUDIO = sys.argv[1] if len(sys.argv) > 1 else '/tmp/rec24-16k.wav'
 OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else OUT
