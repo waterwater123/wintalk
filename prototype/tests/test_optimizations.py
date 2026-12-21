@@ -452,3 +452,18 @@ class TestScriptAlways(unittest.TestCase):
     def test_script_not_conditional_on_flaw(self):
         self.assertNotIn("若 flaw 非空", llm.CARD_SYS)
         self.assertIn("一句可直接念的下一句", llm.CARD_SYS)
+
+
+class TestPrepVault(unittest.TestCase):
+    """知识库选择要能持久化：set_vault 只存路径不索引，重开仍在。"""
+    def test_set_vault_persists_without_index(self):
+        import tempfile
+        from pathlib import Path
+        from wintalk.prep import Prep
+        d = Path(tempfile.mkdtemp())
+        p = Prep(store_dir=d)
+        p.set_vault("/some/vault")
+        self.assertEqual(p.vault, "/some/vault")
+        self.assertEqual(p.vault_docs, [])          # 未索引
+        p2 = Prep(store_dir=d)
+        self.assertEqual(p2.vault, "/some/vault")   # 重开仍在

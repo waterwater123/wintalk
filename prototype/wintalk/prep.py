@@ -125,6 +125,12 @@ class Prep:
         self.save()
         return self.notes
 
+    def set_vault(self, path):
+        """只记住知识库路径（不索引）；检索索引由 index_vault 单独建立。"""
+        self.vault = (path or "").strip()
+        self.save()
+        return self.vault
+
     def add_doc(self, source, text):
         text = (text or "").strip()
         if not text:
