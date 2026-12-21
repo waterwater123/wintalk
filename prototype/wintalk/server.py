@@ -102,6 +102,10 @@ def make_handler(hub: Hub, session, stop_flag):
             if self.path == "/metrics":
                 self._json(session.metrics.session_stats())
                 return
+            if self.path == "/people":
+                # 屋里一共几个人、分别是谁（簇级归属的可见化）
+                self._json(session.people())
+                return
             self._json({"error": "not_found"}, 404)
 
         def do_POST(self):
@@ -208,6 +212,13 @@ def make_handler(hub: Hub, session, stop_flag):
             if self.path == "/voice/forget":
                 ok = session.forget_voice(body.get("name"))
                 self._json({"ok": ok})
+                return
+            if self.path == "/cluster/label":
+                # 人工指定某个说话人簇的身份：True=这是我 / False=不是我
+                # **点一次修一个人**（整簇所有话一起改），不是点一次修一句。
+                ok = session.label_cluster(int(body.get("id") or -1),
+                                           bool(body.get("is_me")))
+                self._json({"ok": ok, "people": session.people()})
                 return
             if self.path == "/utterance/label":
                 ok = session.mark_label(body.get("id"), bool(body.get("needs_response")),

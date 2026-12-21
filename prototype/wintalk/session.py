@@ -15,6 +15,7 @@ import uuid
 
 from . import llm
 from .metrics import Metrics
+from .attribution import Attributor, ME, OTHER, UNKNOWN
 from .speaker import Clusterer
 from .voiceprint import Voiceprint, ENROLL_PROMPTS, CUSTOM_PROMPT_HINT
 
@@ -105,6 +106,14 @@ class Session:
         # 单麦模式（声音不经过这台 Mac）：非我的片段聚类成 对方 A/B/C
         self.mode = "dual"         # dual=双轨（默认）/ single=单麦
         self.clusterer = Clusterer()
+        # 簇级归属（2026-12-21）：麦克风轨的每一段都按音色聚成"说话人簇"，
+        # 再拿**簇中心**比我的模板 ⇒ 同一簇里所有句标签一致。
+        # 旧做法是逐句比阈值，短句相似度天然低（1s 同一人只有 0.238），
+        # 判不准就落进 unsure，而 unsure 显示成「我」⇒ 实测 363 段里 258 段
+        # 被标成"我"，而屋里其实坐着 4 个人。详见 attribution.py。
+        self.attributor = Attributor()
+        self.utt_cid = {}          # uid → 簇 id
+        self._me_refs_snapshot = 0
         self.known = None          # 已命名的声音档案（KnownVoices）
         self.last_other_card = 0.0 # 单麦自动出卡的节流
         self.cluster_card = {}     # 簇 id → (card_id, ts)：同一人连续几段合成一张卡
@@ -116,6 +125,9 @@ class Session:
         self.pending_other = []    # 麦克风轨里"疑似对方（未出卡）"的话轮
         self.infer_times = []      # 隐式推断的节流时间戳
         self._line_uids = {}       # uid → lines 下标（纠正归属时同步纪要）
+        self._alert_seen = {}      # code → {t, count}：同类告警去重（别刷屏）
+        self._suggest_seen = {}    # (kind, cid) → ts：命名建议的节流
+        self._cluster_identity = {}   # cid → (identity, label)：标签变化时回改旧句
 
     # ---------- 状态 ----------
     def _set_state(self, s, **extra):
@@ -124,9 +136,23 @@ class Session:
         ev.update(extra)
         self.hub.publish(ev)
 
+    # 同类告警去重：30 秒内同一条只提示一次，并显示"已合并 N 次"
+    ALERT_DEDUP_WINDOW = 30.0
+
     def alert(self, level, code, text):
         self.metrics.alert(level, code, text) if self.metrics else None
-        self.hub.publish({"type": "alert", "level": level, "code": code, "text": text})
+        now = time.time()
+        prev = self._alert_seen.get(code)
+        if prev and now - prev["t"] < self.ALERT_DEDUP_WINDOW:
+            prev["count"] += 1
+            prev["t"] = now
+            # 只更新已显示的那条，不再新弹一条
+            self.hub.publish({"type": "alert_update", "code": code,
+                              "count": prev["count"], "text": text})
+            return
+        self._alert_seen[code] = {"t": now, "count": 1}
+        self.hub.publish({"type": "alert", "level": level, "code": code, "text": text,
+                          "count": 1})
 
     SYS_SILENT_HINT_AFTER = 60.0    # 系统音轨静默多久后提示
     HINT_COOLDOWN = 300.0           # 同一条提示至少隔 5 分钟再提
@@ -370,6 +396,39 @@ class Session:
                           "active": self.vp.active_id})
         return ok
 
+    # ---------- 簇级人工纠正（"点一次修一个人"） ----------
+    def label_cluster(self, cid, is_me):
+        """把某个说话人簇整体标成"我"或"对方"。
+
+        为什么是"簇"不是"句"：
+            屋里 4 个人共用一支麦时，逐句纠正要点几十次；点一次改整簇，
+            这个人说的所有话立刻一起改对。判定不准时这是最快的兜底。
+
+        纠正会**记住**（attributor 里的 override），不受后续聚类影响；
+        同时把这个簇的中心回灌进声纹模板/负样本，让后面的判定也更准。
+        """
+        if not self.attributor.set_identity(cid, ME if is_me else OTHER):
+            return False
+        c = self.attributor.get(cid)
+        if c is not None and self.vp is not None:
+            # 回灌：判成"我"→ 加进模板；判成"对方"→ 加进负样本
+            try:
+                self.vp.add_ref_center(c.center, "me" if is_me else "other")
+            except Exception:
+                pass
+        # 把这个簇里已经显示出来的每一句都改成新标签
+        for uid in list(c.uids) if c is not None else []:
+            label = self.attributor.label_of(cid)
+            self.hub.publish({"type": "utterance_fix", "id": int(uid), "speaker": label})
+            # 纪要正文里的说话人也要跟着改
+            with self.lock:
+                for h in self.history:
+                    if h.get("uid") == uid:
+                        h["speaker"] = label
+                        break
+        self.hub.publish({"type": "people", "people": self.people()})
+        return True
+
     # ---------- 片段留存 & 人工纠正（问题1 的兜底） ----------
     def _keep_segment(self, uid, samples):
         """留存麦克风轨片段，人工点一下纠正归属时可回灌声纹模板。"""
@@ -411,6 +470,20 @@ class Session:
     # ---------- 单麦：非我片段的聚类归属 ----------
     OTHER_CARD_GAP = 6.0        # 单麦自动出卡的最小间隔（秒）
     CLUSTER_MERGE_WINDOW = 20.0 # 同一簇 20 秒内的连续片段合成一张卡
+
+    def _cluster_emit(self, cid):
+        """某个"对方"簇要不要出卡 + 合并到哪张卡。返回 (emit, merge_id)。"""
+        now = time.time()
+        if not (self.active and self.enable_llm):
+            return False, None
+        if now - self.last_other_card < self.OTHER_CARD_GAP:
+            return False, None
+        self.last_other_card = now
+        prev = self.cluster_card.get(cid)
+        merge_id = None
+        if prev and now - prev[1] < self.CLUSTER_MERGE_WINDOW:
+            merge_id = prev[0]      # 同一人刚出过卡 → 更新那张，而不是刷屏
+        return True, merge_id
 
     def _cluster_owner(self, uid, samples):
         """把麦克风轨里"不是我"的片段归到某个说话人簇。返回 (标签, 是否出卡)。
@@ -582,14 +655,49 @@ class Session:
                                extra="注意：这句话由已确认是对方说的。")
 
     # ---------- 命名一个声音（"攒够再认人"） ----------
+    def cluster_samples(self, cid, limit=3):
+        """这个簇最近说了哪几句话 —— 命名时必须给人看，否则不知道在给谁起名。"""
+        c = self.attributor.get(int(cid))
+        if c is None:
+            return []
+        out = []
+        for uid in reversed(c.uids):
+            h = next((x for x in self.history if x.get("uid") == uid), None)
+            if h and h.get("text"):
+                out.append({"uid": uid, "text": h["text"][:60],
+                            "speaker": h.get("speaker", "")})
+            if len(out) >= limit:
+                break
+        return out
+
     def name_voice(self, cid, name):
-        c = self.clusterer.get(int(cid))
-        if not c:
+        """给一个说话人簇起名字（"对方 A" → "Zhao, Mo"）。
+
+        簇 id 既可能是新归属器的，也可能是旧的单麦聚类器（兼容）。
+        """
+        name = (name or "").strip()[:12]
+        if not name:
             return False
-        self.clusterer.rename(c["id"], name)
+        c = self.attributor.get(int(cid))
+        if c is not None:
+            self.attributor.rename(c["id"], name)
+            if self.known is not None:
+                self.known.add(name, c.center)
+            # 已经显示出来的每一句都换成新名字
+            for uid in list(c.uids):
+                self.hub.publish({"type": "utterance_fix", "id": int(uid), "speaker": name})
+            self.hub.publish({"type": "voice_named", "id": c.id, "name": name,
+                              "voices": self.known.list() if self.known else [],
+                              "people": self.people()})
+            return True
+        # 兼容旧的单麦聚类器
+        old = self.clusterer.get(int(cid))
+        if not old:
+            return False
+        self.clusterer.rename(old["id"], name)
         if self.known is not None:
-            self.known.add(name.strip()[:12], c["center"])
-        self.hub.publish({"type": "voice_named", "id": c["id"], "name": name,
+            self.known.add(name, old["center"])
+        self.hub.publish({"type": "voice_named", "id": old["id"], "name": name,
                           "voices": self.known.list() if self.known else [],
                           "clusters": self.clusterer.snapshot()})
         return True
@@ -773,35 +881,162 @@ class Session:
         self.hub.publish({"type": "clicked", "card_id": card_id, "known": hit})
         return hit
 
+    # ---------- 簇级归属 ----------
+    def _sync_me_refs(self):
+        """把当前声纹档案的参考向量同步给归属器（换档案/录完声纹后调用）。"""
+        if self.vp is None:
+            self.attributor.set_me_refs([])
+            return
+        refs = list(self.vp.me_refs)
+        if len(refs) != self._me_refs_snapshot:
+            self._me_refs_snapshot = len(refs)
+            self.attributor.set_me_refs(refs)
+
+    def _embed_mic(self, samples):
+        """算一段的声纹向量（**放在锁外**做：CPU 上 40–70ms，别卡住出卡）。"""
+        if self.vp is None:
+            return None
+        return self.vp.embed(samples)
+
+    def _attribute_mic(self, samples, uid=None, emb=None):
+        """麦克风轨一段话 → (簇id, 三态, 相似度, 显示名)。
+
+        簇级判定（详见 attribution.py）：
+          · 每段算 192 维声纹向量，喂给增量聚类器
+          · 簇攒够 4 秒/2 段才算"可信"，此时用**簇中心**比我的模板
+          · 簇中心像模板 → 整个簇标「我」；不像 → 标「对方 X」
+          · 攒不够 → 「疑似对方 X」（不硬说成「我」）
+
+        好处：屋里 4 个人时，左栏能同时给出「我」和「对方 A/B/C」，
+        不会出现"整场会都是我说的"这种整片贴错。
+        """
+        self._sync_me_refs()
+        if self.vp is None:
+            return None, "me", None, "我"
+        if emb is None:
+            emb = self.vp.embed(samples)
+        if emb is None:                       # 音频太短（<0.5s）算不出声纹
+            return None, "unsure", None, "待确认"
+        dur = len(samples) / 16000.0
+        cid = self.attributor.add(emb, dur, uid=uid)
+        if cid is None:
+            return None, "unsure", None, "待确认"
+        # 每次都重判（簇中心会随新样本变好），代价很小
+        self.attributor.resolve()
+        c = self.attributor.get(cid)
+        self._sync_cluster_labels()
+        self._maybe_suggest_name(cid)
+        label = self.attributor.label_of(cid)
+        sim = c.identity_sim if c is not None else None
+        if c is None:
+            conf = "unsure"
+        elif c.identity == ME:
+            conf = "me"
+        elif c.identity == OTHER:
+            conf = "other"
+        else:
+            # 不可信/中间地带：既不硬判"我"也不硬判"环境声"
+            conf = "unsure"
+        return cid, conf, sim, label
+
+    SUGGEST_SECONDS = 60.0     # 对方某人出现 60 秒 → 建议起名
+    SUGGEST_MIN_PARTS = 4
+
+    def _maybe_suggest_name(self, cid):
+        """某个"对方"簇出现够多 → 建议给**这个人**起个名字。
+
+        必须带上他最近说的原话，否则用户根本不知道在给谁起名（这是实测反馈）。
+        """
+        c = self.attributor.get(cid)
+        if c is None or c.identity != "other" or c.label:
+            return
+        if c.seconds < self.SUGGEST_SECONDS or c.parts < self.SUGGEST_MIN_PARTS:
+            return
+        key = ("suggest", cid)
+        if time.time() - self._suggest_seen.get(key, 0) < 300.0:
+            return
+        self._suggest_seen[key] = time.time()
+        self.hub.publish({"type": "suggest_voice", "id": cid,
+                          "label": self.attributor.label_of(cid),
+                          "seconds": round(c.seconds, 0), "parts": c.parts,
+                          "samples": self.cluster_samples(cid, 3)})
+
+    def _sync_cluster_labels(self):
+        """簇的身份变化时，把这个簇**已经显示出来的每一句**一起改标签。
+
+        例：开头几句只够"疑似对方 A"，攒够后判定出"这是我" ⇒
+        前面的句子也要跟着改成「我」，否则左栏前后不一致。
+        """
+        changed = []
+        for c in self.attributor.clusters:
+            prev = self._cluster_identity.get(c.id)
+            label = self.attributor.label_of(c.id)
+            cur = (c.identity, label)
+            if prev is not None and prev != cur:
+                changed.append((c, label))
+            self._cluster_identity[c.id] = cur
+        for c, label in changed:
+            for uid in list(c.uids):
+                self.hub.publish({"type": "utterance_fix", "id": int(uid), "speaker": label})
+            with self.lock:
+                for h in self.history:
+                    if h.get("uid") in c.uids:
+                        h["speaker"] = label
+        if changed:
+            self.hub.publish({"type": "people", "people": self.people()})
+
+    def people(self):
+        """界面上显示：屋里一共几个人、分别是谁。"""
+        self.attributor.resolve()
+        return self.attributor.people_summary()
+
     # ---------- 话轮 ----------
     def on_utterance(self, track, t0, t1, text, samples=None, uid=None):
         # 没在开会、也没在预检 → 这段音频不属于任何会话，直接丢弃
         if not self.active and not self.preflight:
             return
-        # 麦克风轨门控（三态：我 / 待确认 / 环境声）
-        # 短句相似度天然偏低（1.0s 段同一人只有 0.238），固定阈值会误杀本人，
-        # 所以低置信度只标「我（待确认）」，不硬判「环境声」（ADR-0026 §26.2）。
+        # ---- 归属判定（2026-12-21 改成簇级）----
+        # 旧做法：逐句拿短句比声纹阈值。短句相似度天然低（1s 同一人只有 0.238），
+        #   判不准就落进 unsure，而 unsure 在左栏显示成「我」⇒ 整场会看起来全是自己说的。
+        # 新做法：每一段都算一个声纹向量 → 聚成"说话人簇" → 拿**簇中心**比我的模板。
+        #   同一簇里所有句标签一致；"我 vs 别人"和"别人有几个人"用同一套机制解决。
         conf = "me"
         sim = None
-        if track == "mic" and self.vp is not None and samples is not None:
-            conf, sim = self.vp.judge(samples)
-        speaker = "对方" if track == "sys" else SPEAKER[conf]
-        norm = "对方" if track == "sys" else ("环境声" if conf == "other" else "我")
-
-        owner = ""          # 单麦模式下的说话人簇标签（对方 A/B/C 或已命名的名字）
+        cid = None
+        owner = ""
         emit = False        # 这个片段是否该按"对方的提问"出卡
         merge_id = None     # 出卡时更新哪张已有卡（同一人连续片段合成一张）
+        # 声纹向量在锁外算（CPU 上 40–70ms），别把出卡卡住
+        mic_emb = self._embed_mic(samples) if (
+            track == "mic" and self.vp is not None and samples is not None) else None
         with self.lock:
             if uid is None:
                 self.utt_id += 1
                 uid = self.utt_id
-            # 单麦模式（声音不经过这台 Mac）：麦克风轨里"非我"的片段
-            # → 先聚类定标签，再发布，出卡放到锁外（不阻塞采集）
-            if track == "mic" and conf == "other" and self.mode == "single" and samples is not None:
-                owner, emit, merge_id = self._cluster_owner(uid, samples)
-                if owner:
+            # 归属判定要在拿到 uid 之后做（归属器要记住每句属于哪个簇）
+            if track == "mic" and self.vp is not None and samples is not None:
+                cid, conf, sim, owner = self._attribute_mic(samples, uid, emb=mic_emb)
+                if cid is not None:
+                    self.utt_cid[uid] = cid
+                    self.utt_cluster[uid] = cid
+            if track == "sys":
+                speaker, norm = "对方", "对方"
+            elif conf == "me":
+                speaker, norm = owner or "我", "我"
+            elif conf == "other":
+                speaker, norm = owner or "对方", owner or "对方"
+            else:
+                # 判不准的：**不硬说成"我"**，也不当环境音丢掉 → 标"待确认"
+                speaker, norm = owner or "待确认", "待确认"
+            # 麦克风轨里"不是我"的片段（单麦模式：屋里几个人共用一支麦）：
+            # 簇级判定已经给出"对方 A/B/C"，这里只决定要不要出卡。
+            # 规则：只有**攒够的**簇才出卡（避免咳嗽/键盘声冒充一个人）。
+            if track == "mic" and conf == "other" and self.mode == "single" and cid is not None:
+                c = self.attributor.get(cid)
+                if c is not None and c.reliable():
+                    emit, merge_id = self._cluster_emit(cid)
                     speaker = owner
-                    norm = "对方"
+                    norm = owner
             # 疑问线索：让左栏能把"这句大概在问人"标出来，使用者不必逐行肉眼扫。
             # 只做提示，不自动出卡——实测自动门控漏判 34.4%，而人工选择零漏判。
             cue = ""
@@ -813,8 +1048,8 @@ class Session:
             except Exception:
                 cue = ""
             self.hub.publish({"type": "utterance", "id": uid, "track": track,
-                              "speaker": speaker, "is_me": bool(conf != "other"),
-                              "conf": conf, "owner": owner, "cue": cue,
+                              "speaker": speaker, "is_me": bool(conf == "me"),
+                              "conf": conf, "owner": owner, "cue": cue, "cid": cid,
                               "sim": (round(sim, 3) if sim is not None else None),
                               "t0": round(t0, 2), "t1": round(t1, 2), "text": text})
             ctx = [f"{h['speaker']}：{h['text']}" for h in self.history[-8:]]
@@ -848,17 +1083,19 @@ class Session:
         # 我说的话：① 口头更正（"你刚才的问题是不是 X"）② 隐式提炼对方的问题
         #            ③ 记到最近卡片（"你实际说"）
         if track == "mic":
-            corr, sure = detect_correction(text)
-            if corr is not None:
-                self._apply_correction(corr, sure, text)
-            else:
-                # 隐式提炼只在双轨模式、且这句确实是"我"说的时触发
-                # （线索是「我的回答」，不是另一段别人的话）
-                if self.mode != "single" and conf == "me":
-                    self._maybe_infer(text, uid)
-                if self.last_card:
-                    self.hub.publish({"type": "mine", "card_id": self.last_card["id"],
-                                      "text": text})
+            # 只有**确实是我说的**才触发更正/推断 —— 簇级判定现在能可靠地区分，
+            # 别人的"你刚才说的对不对"不该被当成我在更正。
+            if conf == "me":
+                corr, sure = detect_correction(text)
+                if corr is not None:
+                    self._apply_correction(corr, sure, text)
+                else:
+                    # 隐式提炼只在双轨模式触发（线索是「我的回答」，不是另一段别人的话）
+                    if self.mode != "single":
+                        self._maybe_infer(text, uid)
+                    if self.last_card:
+                        self.hub.publish({"type": "mine", "card_id": self.last_card["id"],
+                                          "text": text})
 
         # 注册中：累积我的声音做模板
         if self.vp is not None and self.vp.enrolling and track == "mic" and samples is not None:

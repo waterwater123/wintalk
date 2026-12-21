@@ -95,6 +95,12 @@
   .verify{font-size:11px;color:#fbbf24;margin-top:4px}
   .empty{color:var(--dim);text-align:center;padding:40px 10px;font-size:13px}
   #alerts{position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:9;width:min(680px,92vw)}
+  .popup{position:fixed;z-index:30;background:#1e293b;border:1px solid rgba(148,163,184,.35);
+    border-radius:10px;padding:12px 14px;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.5);
+    max-width:min(420px,90vw)}
+  .popup button{background:#334155;color:#e2e8f0;border:1px solid rgba(148,163,184,.3);
+    border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer}
+  .popup button:hover{background:#475569}
   .alert{border-radius:9px;padding:9px 13px;margin-bottom:7px;font-size:13px;border:1px solid}
   .alert.error{background:rgba(239,68,68,.14);border-color:rgba(239,68,68,.5);color:#fecaca}
   .alert.warn{background:rgba(249,115,22,.12);border-color:rgba(249,115,22,.45);color:#fed7aa}
@@ -150,6 +156,7 @@
   <span class="pill" title="音频只在本机保存最近一次会议，用于分析问题">本地运行 · 只留最近一次录音</span>
   <span class="pill" id="vppill">声纹：未选</span>
   <span class="pill" id="modepill" title="双轨=声音在这台 Mac 上；单麦=声音不在 Mac 上（如手机外放）">双轨</span>
+  <span class="pill" id="peoplepill" title="按声纹聚类识别出在场的人。点开可以纠正某个人的身份">在场：识别中</span>
   <span id="status"><span class="dot"></span><span id="statustext">连接中…</span></span>
   <span id="clock">00:00</span>
   <span class="spacer"></span>
@@ -197,6 +204,13 @@
       <b>单麦</b>：只有麦克风，里面混着你 + 对方 + 环境音。系统先用<b>你的声纹</b>把你剔出去，
       剩下的按声纹差别聚成 <b>对方 A / B / C</b> 并出卡；攒够后会建议你给某个声音命名（不需要提前录别人的声纹）。
       归属由声纹判定，<b>可能出错</b>，卡片上会标出来。
+    </div>
+  </div>
+  <div class="pr">
+    <div class="prt">在场的人（按声纹聚类识别）</div>
+    <div id="peoplelist" class="plist"></div>
+    <div style="color:var(--dim);font-size:11px;margin-top:4px">
+      识别错了？点「这是我 / 不是我」→ <b>这个人说的所有话</b>一起改，不用逐句点。
     </div>
   </div>
   <div class="pr">
@@ -333,11 +347,16 @@ function renderRow(div,ev,isPartial){
   const acts = (!isPartial && ev.track==='sys')
     ? `<span class="ans" title="按这句要一张应答卡">答</span><span class="noq" title="这句不用我回应（记为一条标注，攒评测集用）">不用</span>`
     : '';
-  div.innerHTML=`<span class="t">${fmt(ev.t0||0)}</span><span class="who ${whoClass(ev)}">${esc(label)}</span>${cueMark}${acts}<span class="txt"></span>`;
+  const cidTip = (ev.cid!=null) ? ` title="声纹簇 #${ev.cid} · 相似度 ${ev.sim==null?'—':ev.sim}（阈值 0.45）。点一下可纠正这个人的身份"` : '';
+  div.innerHTML=`<span class="t">${fmt(ev.t0||0)}</span><span class="who ${whoClass(ev)}"${cidTip}>${esc(label)}</span>${cueMark}${acts}<span class="txt"></span>`;
   div.querySelector('.txt').textContent=ev.text||'';
   div.classList.toggle('partial', !!isPartial);
   if(isPartial) return;
   const badge=div.querySelector('.who');
+  if(!isPartial && ev.cid!=null){
+    badge.style.cursor='pointer';
+    badge.onclick=(e)=>{e.stopPropagation();askCluster(ev.cid, ev.speaker);};
+  }
   if(ev.track==='mic'){
     badge.title=(ev.speaker==='疑似对方')?'点一下：这是我 / 不是我 / 是对方问的（出卡）':'点一下纠正归属';
     badge.onclick=(e)=>{e.stopPropagation();askFix(ev.id,badge);};
@@ -353,6 +372,87 @@ function renderRow(div,ev,isPartial){
       post2('/utterance/label',{id:ev.id,needs_response:false,text:ev.text||'',cue:ev.cue||''})
         .then(()=>{nb.classList.add('done');toast('已记为「不用回应」');});};
   }
+}
+// ---- 纠正"这个人是谁"：点一次改整簇（这个人说的所有话一起改）----
+function askCluster(cid, label){
+  const old=document.getElementById('clustermenu'); if(old) old.remove();
+  const d=document.createElement('div'); d.id='clustermenu'; d.className='popup';
+  d.innerHTML=`<div style="margin-bottom:6px">这个声音是<span style="color:#fbbf24">${esc(label||'未知')}</span>，对吗？</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button data-a="me">这是我</button>
+      <button data-a="other">不是我</button>
+      <button data-a="cancel">取消</button>
+    </div>
+    <div style="color:var(--dim);font-size:11px;margin-top:6px">改的是**这个人说的所有话**，不是这一句。</div>`;
+  document.body.appendChild(d);
+  d.querySelectorAll('button').forEach(b=>{
+    b.onclick=async()=>{
+      const a=b.getAttribute('data-a');
+      d.remove();
+      if(a==='cancel') return;
+      await post2('/cluster/label',{id:cid,is_me:(a==='me')});
+      toast(a==='me'?'已把这个人标为「我」，他说的所有话都改了':'已把这个人标为「对方」');
+      loadPeople();
+    };
+  });
+  const close=(e)=>{ if(!d.contains(e.target)) d.remove(); };
+  setTimeout(()=>document.addEventListener('click',close,{once:true}),0);
+}
+// ---- 在场的人：谁被识别出来了 ----
+async function loadPeople(){
+  try{
+    const p=await (await fetch('/people')).json();
+    const cs=(p.clusters||[]).filter(c=>c.seconds>=4);
+    const pill=document.getElementById('peoplepill');
+    if(!pill) return;
+    const me=cs.filter(c=>c.identity==='me');
+    const other=cs.filter(c=>c.identity==='other');
+    const unk=cs.filter(c=>c.identity!=='me'&&c.identity!=='other');
+    const names=[...me.map(c=>'我'),...other.map(c=>c.label||('对方 '+c.id)),...unk.map(c=>'待定')];
+    pill.textContent = names.length? ('在场：'+names.join(' / ')) : '在场：识别中';
+    pill.title = names.length
+      ? ('声纹聚类结果（点开可纠正）：'+names.join(' / '))
+      : '按声纹聚类识别在场的人';
+    pill.onclick=()=>{
+      const box=document.getElementById('peoplelist');
+      const pr=document.getElementById('pf');
+      if(!box) return;
+      pr.style.display='block';
+      renderPeople(p);
+    };
+    const box=document.getElementById('peoplelist');
+    if(box) renderPeople(p);
+  }catch(e){}
+}
+function renderPeople(p){
+  const box=document.getElementById('peoplelist'); if(!box) return;
+  const cs=(p.clusters||[]).filter(c=>c.parts>=1);
+  if(!cs.length){ box.innerHTML='<div style="color:var(--dim)">（还没听到人说话）</div>'; return; }
+  box.innerHTML='';
+  cs.sort((a,b)=>b.seconds-a.seconds);
+  cs.forEach(c=>{
+    const div=document.createElement('div');
+    div.style.cssText='display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid rgba(148,163,184,.15)';
+    const nm=document.createElement('span');
+    nm.style.flex='1';
+    const me=c.identity==='me';
+    nm.innerHTML=`<b style="color:${me?'#4ade80':(c.identity==='other'?'#fbbf24':'#94a3b8')}">${esc(c.label||('簇'+c.id))}</b>
+      <span style="color:var(--dim);font-size:11px"> ${Math.round(c.seconds)}s · ${c.parts}段
+      · 相似度 ${c.identity_sim==null?'—':c.identity_sim}</span>`;
+    b1.textContent=me?'不是我':'这是我';
+    b1.style.fontSize='11px'; b1.style.padding='1px 6px';
+    b1.onclick=async()=>{ await post2('/cluster/label',{id:c.id,is_me:!me}); toast('已更新这个人的身份'); loadPeople(); };
+    const b2=document.createElement('button'); b2.textContent='起名';
+    b2.style.fontSize='11px'; b2.style.padding='1px 6px';
+    b2.onclick=async()=>{
+      const nm2=prompt('给「'+esc(c.label||('簇'+c.id))+'」起个名字：','');
+      if(!nm2) return;
+      await post2('/voice/name',{id:c.id,name:nm2});
+      toast('已命名为「'+nm2+'」'); loadPeople();
+    };
+    div.appendChild(nm); div.appendChild(b1); div.appendChild(b2);
+    box.appendChild(div);
+  });
 }
 function addUtterance(ev){
   if(nLeft===0) left.innerHTML='';
@@ -480,6 +580,7 @@ function updateCard(ev){
 }
 function showAlert(ev){
   const d=document.createElement('div');d.className='alert '+ev.level;
+  d.dataset.code=ev.code||'';
   d.textContent=ev.text;
   if(ev.action&&ev.action.kind==='mode'){
     const b=document.createElement('button');
@@ -546,8 +647,12 @@ function handle(ev){
     }
     case 'suggest_voice': {
       suggestId=ev.id;
-      document.getElementById('vnsinfo').textContent=
-        '这个声音已经出现 '+(ev.seconds||0)+' 秒（'+(ev.parts||0)+' 段），暂叫「'+ev.label+'」。给它起个名字，之后左栏和纪要就叫这个名字。';
+      // 必须把"这个人说了哪几句"摆出来，否则用户不知道在给谁起名（实测反馈）
+      const samples=(ev.samples||[]).map(s=>'「'+(s.text||'')+'」').join('<br>');
+      document.getElementById('vnsinfo').innerHTML=
+        '这个声音已经出现 '+(ev.seconds||0)+' 秒（'+(ev.parts||0)+' 段），暂叫「'+esc(ev.label)+'」。<br>'+
+        '它最近说的是：<br><span style="color:#93c5fd">'+samples+'</span><br>'+
+        '给<b>这个人</b>起个名字，之后左栏和纪要都用这个名字。';
       document.getElementById('vnsname').value='';
       vns.style.display='block';
       toast('识别到一个常出现的声音，可以命名');
@@ -586,6 +691,21 @@ function handle(ev){
       break;
     }
     case 'alert': showAlert(ev);break;
+    case 'alert_update': {
+      // 同类告警合并：把已显示的那条改成"×N"，不再弹新的
+      const d=document.querySelector('.alert[data-code="'+ev.code+'"]');
+      if(d){
+        d.textContent=ev.text+(ev.count>1?('（这条已经出现 '+ev.count+' 次）'):'');
+        const old=d.style.opacity; d.style.opacity='1';
+        setTimeout(()=>{d.style.opacity=old;},600);
+      }
+      break;
+    }
+    case 'people': {
+      if(ev.people) renderPeople(ev.people);
+      loadPeople();
+      break;
+    }
     case 'status':
       statusEl.className=ev.state==='running'?'running':(ev.state==='error'?'error':'');
       statusText.textContent=({idle:'未开始',starting:'启动中',running:'录制中',preflight:'自检中',stopping:'收尾中',stopped:'已停止',error:'出错'})[ev.state]||ev.state;
@@ -602,6 +722,7 @@ function handle(ev){
       for(const k in cardEls) delete cardEls[k];
       document.getElementById('cnt-left').textContent='0 条';
       document.getElementById('cnt-right').textContent='0 张';
+      loadPeople();
       break;
     case 'minimal': document.body.classList.toggle('collapsed',!!ev.on);break;
     case 'stopped':

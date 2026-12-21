@@ -393,6 +393,39 @@ class Voiceprint:
         self.stats["unsure"] += 1
         return UNSURE, s_me
 
+    def add_ref_center(self, center, label: str):
+        """把一个**簇中心**（已归一化的 192 维向量）加进模板或负样本。
+
+        比逐句 add_ref 更稳：簇中心是几十上百段的平均，音色特征干净得多。
+        用于"人工点一次修一个人"后的回灌（见 session.label_cluster）。
+        """
+        if center is None:
+            return False
+        v = np.asarray(center, dtype=np.float32)
+        n = float(np.linalg.norm(v))
+        if n <= 0:
+            return False
+        v = v / n
+        if label == "me":
+            p = self.get_profile(self.active_id)
+            if p is None:
+                pid = self.create_profile("我的声纹")
+                p = self.get_profile(pid)
+            if p is not None:
+                if max([float(np.dot(v, r)) for r in p["refs"]] or [0.0]) > 0.95:
+                    return False
+                p["refs"].append(v)
+                p["refs"] = p["refs"][-MAX_ME_REFS:]
+                self.save_profiles()
+        else:
+            if max([float(np.dot(v, r)) for r in self.other_refs] or [0.0]) > 0.95:
+                return False
+            self.other_refs.append(v)
+            if len(self.other_refs) > MAX_OTHER_REFS:
+                self.other_refs = self.other_refs[-MAX_OTHER_REFS:]
+        self.stats["fixed"] += 1
+        return True
+
     # ---------- 人工纠正 ----------
     def add_ref(self, audio: np.ndarray, label: str):
         """人工纠正归属：label='me' → 加进当前档案；'other' → 加进负样本。"""

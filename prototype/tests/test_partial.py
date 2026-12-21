@@ -69,7 +69,7 @@ class TestPartialIntegration(unittest.TestCase):
         from wintalk.asr import SR, TrackASR, build_recognizer
         import pathlib
         models = pathlib.Path(os.environ.get("WINTALK_TEST_MODELS",
-                                              "/private/tmp/mh/models"))
+                                              "/tmp/wintalk-test/models"))
         vad = pathlib.Path(os.environ.get("WINTALK_TEST_VAD",
                                            "models/silero_vad_v5.onnx"))
         if not (models / "sherpa-onnx-streaming-paraformer-bilingual-zh-en").exists():
