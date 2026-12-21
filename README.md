@@ -51,6 +51,27 @@
 
 ## 快速开始
 
+**一键安装（推荐）**
+
+```bash
+git clone https://github.com/waterwater123/wintalk.git
+cd wintalk
+./install.sh
+```
+
+脚本自动完成：建 venv → 装依赖 → 下载模型（silero / paraformer / SenseVoice，约 2GB）→ 编译采集助手 → 生成 `keys.env` 模板。
+**可重复运行**，已就绪的步骤自动跳过。装完在 `prototype/keys.env` 填入你的 DeepSeek key，然后：
+
+```bash
+cd prototype && .venv/bin/python -m wintalk.cli --source capture
+# 浏览器打开 http://127.0.0.1:8765/
+```
+
+> 首次运行会自动补齐缺失模型（`--no-download` 可关）；CAM++ 声纹模型首次运行自动拉取。
+> 需要 `python3 (3.11+)`、`curl`、`swiftc`（Xcode Command Line Tools）；有 `uv` 时优先用它装依赖。
+
+### 手动安装（想逐步控制时）
+
 **前置条件**
 
 - macOS（依赖 CoreAudio Process Tap 抓系统音频、AVAudioEngine 抓麦克风，**不支持其他平台**）
