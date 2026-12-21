@@ -87,9 +87,18 @@ def main():
                     help="不加载声纹模型（麦克风轨不做「我 vs 环境声」门控）")
     ap.add_argument("--no-final-asr", action="store_true",
                     help="关闭 SenseVoice 终稿复认（只用流式 paraformer 的最终结果）")
+    ap.add_argument("--no-download", action="store_true",
+                    help="关闭首次运行自动下载缺失模型（默认自动补齐）")
     args = ap.parse_args()
 
     models = Path(args.models)
+    if not args.no_download:
+        from .fetch_models import ensure_models
+        try:
+            ensure_models(models, include_sensevoice=not args.no_final_asr,
+                          log=lambda m: print(m, flush=True))
+        except Exception as e:
+            print(f"[proto] 模型自动下载失败：{e}（可手动下载，见 README）", flush=True)
     out_dir = ROOT / "out"
     out_dir.mkdir(exist_ok=True)
 
