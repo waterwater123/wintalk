@@ -25,13 +25,17 @@ The name, in one line: **win the conversation**.
 
 ---
 
-## What it is / what it is not
+## What it is
 
-**It is**: while **you are speaking**, it transcribes the other person's turn in real time, decides "does this line require a response from me", and puts a suggested answer plus follow-up phrasing in the right-hand pane. **Live answering is the core; post-meeting minutes are available on demand.**
+**Never be caught speechless when someone puts you on the spot.**
 
-**It is not**:
+WinTalk is your **real-time conversation copilot**: when the other side challenges you, presses you, or lays a trap, it hands you — live, in the right pane —
 
-- **No screen recording, no screenshots, no reading of screen content** — it processes audio only (macOS system audio + microphone, two tracks).
+- **An answer you can read aloud**: an opener plus a follow-up line, no improvising;
+- **Ammunition to push back**: it catches the flaw in their argument and gives you the rebuttal / follow-up;
+- **Your own cards**: answers grounded in your project, résumé and materials, not generic definitions.
+
+You just talk normally; it makes sure you **can field it, answer it, and win it**. Live answering is the core; post-meeting minutes on demand.
 
 ## Four typical scenarios
 
