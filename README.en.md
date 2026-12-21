@@ -8,6 +8,10 @@ The name, in one line: **win the conversation**.
 
 ## Interface
 
+**Live demo**: the transcript grows in real time → answer cards pop up (opener / script ready to read aloud; stance / points / flaw for reference).
+
+![demo](docs/assets/demo.gif)
+
 | Transcript stream (left) · who said what | Answer cards (right) · suggested answers and gaps |
 |---|---|
 | ![transcript](docs/assets/shot-01-transcript.png) | ![cards](docs/assets/shot-02-cards.png) |
@@ -27,7 +31,6 @@ The name, in one line: **win the conversation**.
 
 **It is not**:
 
-- **No UI cloaking, no invisible mode** — the panel is always a normal, visible window.
 - **No screen recording, no screenshots, no reading of screen content** — it processes audio only (macOS system audio + microphone, two tracks).
 
 ## Four typical scenarios
