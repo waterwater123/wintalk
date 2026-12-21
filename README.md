@@ -75,6 +75,18 @@ tar -xjf models/asr.tar.bz2 -C models && rm models/asr.tar.bz2
 两条直链来自 k2-fsa/sherpa-onnx 的 `asr-models` release，已验证返回 200（VAD 2.3 MB、ASR 1047 MB）。
 解压后目录结构应为 `models/sherpa-onnx-streaming-paraformer-bilingual-zh-en/{tokens.txt,encoder.int8.onnx,decoder.int8.onnx}`。
 
+**4.（可选，推荐）SenseVoice 终稿复认模型**（约 1 GB，不入库）
+
+流式 paraformer 负责增量出字（快），闭段后用 SenseVoice 整段重认当最终文本（准，带标点）——
+术语切碎/同音错字在源头少一大半。不装也能跑，自动退回单引擎；关闭用 `--no-final-asr`。
+
+```bash
+cd prototype/models
+curl -L -o sensevoice.tar.bz2 \
+  https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17.tar.bz2
+tar -xjf sensevoice.tar.bz2 && rm sensevoice.tar.bz2
+```
+
 说话人模型（CAM++）不用手动下：`modelscope` 首次运行时自动拉取，缓存在 `~/.wintalk/models/cache`。
 
 **3. 配置 API key**

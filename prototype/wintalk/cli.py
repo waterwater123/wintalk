@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 
 from . import llm
-from .asr import SR, TrackASR, build_recognizer
+from .asr import SR, TrackASR, build_recognizer, build_final_recognizer
 from .capture import Capture
 from .voiceprint import Voiceprint
 from .hub import Hub
@@ -85,6 +85,8 @@ def main():
                     help="不落盘任何音频（默认只保留最近一次会议的双轨录音）")
     ap.add_argument("--no-voiceprint", action="store_true",
                     help="不加载声纹模型（麦克风轨不做「我 vs 环境声」门控）")
+    ap.add_argument("--no-final-asr", action="store_true",
+                    help="关闭 SenseVoice 终稿复认（只用流式 paraformer 的最终结果）")
     args = ap.parse_args()
 
     models = Path(args.models)
@@ -119,6 +121,11 @@ def main():
     session.prep = prep
     session.known = KnownVoices(store_dir / "voices.json")   # 已命名的声音（本机）
     rec = build_recognizer(models)
+    final_rec = None if args.no_final_asr else build_final_recognizer(models)
+    if final_rec is not None:
+        print("[proto] SenseVoice 终稿复认已加载（闭段后整段重认，术语更准、带标点）", flush=True)
+    elif not args.no_final_asr:
+        print("[proto] 未找到 SenseVoice 模型，终稿复认关闭（下载方法见 README）", flush=True)
 
     srv = serve(hub, session, stop_flag, args.port)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -143,10 +150,10 @@ def main():
     tracks = {
         "sys": TrackASR("sys", rec, vad_model, session.on_utterance, post=terms.correct,
                         sink=sink, on_partial=partial,
-                        on_speech_start=session.on_speech_start),
+                        on_speech_start=session.on_speech_start, final_rec=final_rec),
         "mic": TrackASR("mic", rec, vad_model, session.on_utterance, post=terms.correct,
                         sink=sink, on_partial=partial,
-                        on_speech_start=session.on_speech_start),
+                        on_speech_start=session.on_speech_start, final_rec=final_rec),
     }
 
     # 注意：**不自动开会话**。服务起来后处于 idle，需先「测试声音」再「开始会议」

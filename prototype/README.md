@@ -12,13 +12,13 @@ prototype/
     cli.py                # 命令行入口
     server.py             # HTTP + SSE + 控制端点（/stop /click /minimal /state /metrics）
     session.py            # 会话状态机 + 话轮→卡片 + 失败可见性 + 口头更正
-    terms.py              # 术语表（热词）与 ASR 后本地纠错
+    terms.py              # 术语表（热词）与 ASR 后本地纠错；G1|JVM 垃圾回收器 可加领域锚
     prep.py               # 会前准备：主题 / 材料 / Obsidian 索引 / 关键词检索
     recorder.py           # 录音留存（只保留最近一次）
     voiceprint.py         # CAM++ 声纹：自适应阈值 + 三态 + 档案库（最多 3 个）
     speaker.py            # 单麦模式：说话人在线聚类（对方 A/B/C）+ 已命名声音档案
     paths.py              # 数据目录（~/.wintalk，兼容旧 ~/.meetinghelper）
-    asr.py                # VAD(silero) + 流式 ASR(paraformer)，全本地
+    asr.py                # VAD(silero) + 流式 ASR(paraformer) + SenseVoice 终稿复认，全本地
     llm.py                # DeepSeek 调用 + 应答卡解析 + 事实/策略分离
     metrics.py            # 埋点（只落文本，不落音频）
     eval.py               # 离线评测：覆盖率 / 漏报成因 / 误触 / 档位 / 证据合规 / 延迟 / 归属 FAR-FRR
@@ -49,10 +49,18 @@ python -m wintalk.cli --source replay --file sample.wav --speed 10
 #   --no-llm         只做转写与归属，不出应答卡（无需 API key）
 #   --no-voiceprint  不加载声纹模型，麦克风轨不做「我 vs 环境」判定
 #   --no-partial     关闭增量文本（左栏不等段结束才出字；省约一半 CPU）
+#   --no-final-asr   关闭 SenseVoice 终稿复认（只用流式 paraformer 的最终结果）
 #   --store-dir DIR  自定义数据目录（默认 ~/.wintalk）
 ```
 
 浏览器打开 `http://127.0.0.1:8765/`。
+
+**界面操作（v0.4 重设计）**
+- 顶栏主按钮：**开始会议 / 停止会议**（大色块）；快捷键 **空格** = 开始/停止（不在输入框时）。
+- 应答卡：**开口句**绿框可直接念，旁有「复制」；卡片底部「复制答案 / 重答」。
+- 发言流：悬停浮现 **✓（确认校准）/ ✗（纠正）/ 答 / 不用**；点说话人标签改归属，点正文改转写。
+- 会前准备为空且开会中 → 顶部蓝条提醒去填写（「结合你的项目」类问题靠它）。
+- ⌘⌥H 折叠右栏；拖动中缝调左右宽度。
 
 > 安装步骤与模型准备见根目录 [README.md](../README.md)。
 

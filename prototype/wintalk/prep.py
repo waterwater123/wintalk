@@ -18,6 +18,22 @@ from pathlib import Path
 CJK = re.compile(r"[一-鿿]")
 WORD = re.compile(r"[A-Za-z][A-Za-z0-9_+#.\-]*")
 MAX_DOC_CHARS = 8000          # 单篇最多索引这么多字
+def discover_vaults():
+    """从 Obsidian 配置发现本机库（只读 obsidian.json，不联网）。返回 [{name,path}]。"""
+    import os
+    p = os.path.expanduser("~/Library/Application Support/obsidian/obsidian.json")
+    out = []
+    try:
+        data = json.loads(Path(p).read_text(encoding="utf-8"))
+        for _vid, v in (data.get("vaults") or {}).items():
+            path = v.get("path")
+            if path and os.path.isdir(path):
+                out.append({"name": os.path.basename(path.rstrip("/")) or path, "path": path})
+    except Exception:
+        pass
+    return out
+
+
 MAX_VAULT_FILES = 2000        # vault 最多索引多少篇
 MAX_VAULT_CHARS = 4_000_000   # vault 索引总量上限（字符）
 MAX_CTX_CHARS = 2400          # 单次注入提示词的背景上限
