@@ -33,7 +33,7 @@ WinTalk is your **real-time conversation copilot**: when the other side challeng
 
 - **An answer you can read aloud**: an opener plus a follow-up line, no improvising;
 - **Ammunition to push back**: it catches the flaw in their argument and gives you the rebuttal / follow-up;
-- **Your own cards**: answers grounded in your project, résumé and materials, not generic definitions.
+- **Your own cards**: answers grounded in your project and materials, constrained to what your résumé supports — not generic definitions.
 
 You just talk normally; it makes sure you **can field it, answer it, and win it**. Live answering is the core; post-meeting minutes on demand.
 
@@ -58,8 +58,9 @@ You just talk normally; it makes sure you **can field it, answer it, and win it*
 **1. Install dependencies**
 
 ```bash
+cd prototype
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r prototype/requirements.txt
+pip install -r requirements.txt
 ```
 
 Tested environment: Python 3.11.14 on macOS (Apple Silicon); versions are pinned in `requirements.txt`.
@@ -156,7 +157,7 @@ post-meeting minutes + missed-cue checklist
 
 ## Status and known limitations
 
-- **v0.3 prototype, not a product:** no installer, no code signing, no auto-update.
+- **v1.0.0-beta.1, usable but not a polished product:** one-click install script, but no disk image, no code signing, no auto-update.
 - **macOS only:** the capture layer depends on CoreAudio / AVAudioEngine.
 - **Network required:** answer cards are unavailable offline (transcription and attribution stay local).
 - **Single-mic mode depends on the voiceprint:** in testing roughly **20% of the other side's questions are missed**, and those cards are labelled "attribution = voiceprint verdict". That figure comes from **one meeting with one female counterpart**; measured against a human transcript, segment length turns out to dominate (two windows of the same 1-second utterance only reach 0.44 similarity, 5 seconds reaches 0.90), and the enrollment template must be recorded with **the same microphone you actually speak into, in the same room** — a different channel drops the discrimination margin from 0.33 to 0.05 (see `docs/adr/0018`).

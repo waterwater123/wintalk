@@ -33,7 +33,7 @@ WinTalk 是你的**实时谈话副驾驶**：对方质疑你、追问你、给�
 
 - **开口就能念的答案**：开口句 + 接着念的话术，不用现想；
 - **反制的弹药**：抓住对方论证里的漏洞，给你反驳 / 追问的句式；
-- **贴合你的底牌**：结合你的项目、简历、资料作答，不是空泛定义。
+- **贴合你的底牌**：用你的项目与资料作答、按你的简历约束表述，不是空泛定义。
 
 你只管照常说话，它负责让你**接得住、答得准、说得赢**。会中应答是核心，会后纪要按需生成。
 
@@ -91,8 +91,9 @@ cd prototype && .venv/bin/python -m wintalk.cli --source capture
 **1. 安装依赖**
 
 ```bash
+cd prototype
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r prototype/requirements.txt
+pip install -r requirements.txt
 ```
 
 实测环境是 Python 3.11.14 / macOS（Apple Silicon），版本已钉在 `requirements.txt` 里。
@@ -203,7 +204,7 @@ VAD 切分 → 流式 ASR（本地 paraformer 中英双语）
 
 ## 现状与已知限制
 
-- **v1.0.0-beta.1，基本可用但仍非正式产品**：无安装包、无签名、无自动更新；安装仍需手动（见快速开始）。"一键安装/打包"是 1.0 正式版的门槛。
+- **v1.0.0-beta.1，基本可用但仍非正式产品**：有一键安装脚本，但无磁盘镜像、无签名、无自动更新。`.app` 打包/签名是 1.0 正式版的门槛。
 - **仅 macOS**：采集层依赖 CoreAudio / AVAudioEngine。
 - **必须有网**：断网时应答卡不可用（转写与归属仍在本地）。
 - **声纹模板必须"只有你一个人"录**：模板里混进别人的声音 ⇒ 那一段人会被标成「我」而你会被标成「对方」。用 `prototype/tools/enroll_template.py` 录：安静房间、只有你一人、用**开会实际用的那支麦**、不戴耳机。脚本会做一致性自检，质量不达标直接拒绝保存。
