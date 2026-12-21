@@ -260,6 +260,6 @@ MIT，见 [LICENSE](LICENSE)。版权主体：**waterwater123**。
 - [Silero VAD](https://github.com/snakers4/silero-vad) — 语音活动检测
 - AVeriTeC / TrustNLP 2026 — 自动事实核查的能力上限参考（见 `docs/adr/0004`）
 
-设计决策见 [docs/adr/](docs/adr/)，术语见 [GLOSSARY.md](GLOSSARY.md)，实测见 [docs/benchmarks/](docs/benchmarks/)。
+设计决策见 [docs/adr/](docs/adr/)，术语见 [GLOSSARY.md](GLOSSARY.md)，实测见 [docs/benchmarks/](docs/benchmarks/)，后续方向见 [ROADMAP.md](ROADMAP.md)。
 
 注：ADR 编号 0024 未收录于本仓库，也没有任何文件引用它。
