@@ -23,11 +23,10 @@ The name, in one line: **win the conversation**.
 
 ## What it is / what it is not
 
-**It is**: while **you are speaking**, it transcribes the other person's turn in real time, decides "does this line require a response from me", and puts a suggested answer plus follow-up phrasing in the right-hand pane.
+**It is**: while **you are speaking**, it transcribes the other person's turn in real time, decides "does this line require a response from me", and puts a suggested answer plus follow-up phrasing in the right-hand pane. **Live answering is the core; post-meeting minutes are available on demand.**
 
 **It is not**:
 
-- **Not a meeting-minutes tool** — minutes are only a by-product after the meeting stops. The core is the card you get **during** the conversation.
 - **No UI cloaking, no invisible mode** — the panel is always a normal, visible window.
 - **No screen recording, no screenshots, no reading of screen content** — it processes audio only (macOS system audio + microphone, two tracks).
 
