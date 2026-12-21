@@ -68,7 +68,8 @@ cd prototype && .venv/bin/python -m wintalk.cli --source capture
 ```
 
 > 首次运行会自动补齐缺失模型（`--no-download` 可关）；CAM++ 声纹模型首次运行自动拉取。
-> 需要 `python3 (3.11+)`、`curl`、`swiftc`（Xcode Command Line Tools）；有 `uv` 时优先用它装依赖。
+> 需要 `python3 (3.11+)`、`curl`；有 `uv` 时优先用它装依赖。
+> 采集助手：有 `swiftc` 就本地编译，**没有则自动下载预编译版（Apple Silicon）**——无需 Xcode CLT。Intel Mac 需自行编译。
 
 ### 手动安装（想逐步控制时）
 

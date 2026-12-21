@@ -4,6 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$(pwd)"; PROTO="$ROOT/prototype"
+RELEASE_TAG="v1.0.0-beta.1"   # 预编译采集助手所在的 release
 say(){ printf "\n\033[1;32m== %s\033[0m\n" "$*"; }
 warn(){ printf "\033[1;33m! %s\033[0m\n" "$*"; }
 die(){ printf "\033[1;31m✗ %s\033[0m\n" "$*" >&2; exit 1; }
@@ -28,12 +29,19 @@ fi
 say "3/5 下载模型（silero + paraformer + SenseVoice，约 2GB，已就绪自动跳过）"
 "$PY" -m wintalk.fetch_models
 
-say "4/5 编译采集助手"
+say "4/5 采集助手（有 swiftc 就编译，否则下载预编译）"
 if command -v swiftc >/dev/null 2>&1; then
   swiftc -O swift/capture.swift -o swift/capture
-  say "   采集助手已编译 swift/capture"
+  say "   已编译 swift/capture"
+elif [ "$(uname -m)" = "arm64" ]; then
+  warn "未找到 swiftc，改用预编译采集助手（Apple Silicon）"
+  curl -fL --retry 3 -o swift/capture \
+    "https://github.com/waterwater123/wintalk/releases/download/${RELEASE_TAG}/capture-macos-arm64"
+  chmod +x swift/capture
+  xattr -d com.apple.quarantine swift/capture 2>/dev/null || true
+  say "   已下载预编译 swift/capture"
 else
-  warn "未找到 swiftc。请先装 Xcode Command Line Tools（xcode-select --install），再运行：swiftc -O swift/capture.swift -o swift/capture"
+  warn "未找到 swiftc 且非 Apple Silicon：请装 Xcode CLT（xcode-select --install）后手动编译：swiftc -O swift/capture.swift -o swift/capture"
 fi
 
 say "5/5 配置 API key"
