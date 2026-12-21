@@ -1077,8 +1077,7 @@ async function loadPrep(){
     document.getElementById('pptopic').value=d.topic||'';
     document.getElementById('ppnotes').value=d.notes||'';
     document.getElementById('ppvault').value=d.vault||'';
-    document.getElementById('ppvstat').textContent=d.vault
-      ? ('已索引 '+d.vault_count+' 篇：'+d.vault) : '未设置';
+    document.getElementById('ppvstat').textContent=!d.vault?'未设置':(d.vault_count>0?('已索引 '+d.vault_count+' 篇：'+d.vault):('已选库（未索引）：'+d.vault+' ——点「索引」建立检索'));
     const box=document.getElementById('ppdocs'); box.innerHTML='';
     (d.docs||[]).forEach(x=>{
       const div=document.createElement('div');
@@ -1095,6 +1094,7 @@ async function loadPrep(){
 document.getElementById('ppsave').onclick=()=>press(document.getElementById('ppsave'),async()=>{
   await post2('/prep/topic',{topic:document.getElementById('pptopic').value});
   await post2('/prep/notes',{text:document.getElementById('ppnotes').value});
+  await post2('/prep/vault/set',{path:document.getElementById('ppvault').value});
   document.getElementById('ppok').textContent='已保存。开会前点「开始会议」即可生效。';
   updateNudge();
   return {msg:'会前准备已保存'};
@@ -1182,7 +1182,7 @@ async function loadVaults(){
     (d.vaults||[]).forEach(v=>{
       const chip=document.createElement('span');chip.className='chip-item';chip.style.cursor='pointer';chip.title=v.path;
       const sp=document.createElement('span');sp.textContent=v.name;chip.appendChild(sp);
-      chip.onclick=()=>{document.getElementById('ppvault').value=v.path;toast('已选「'+v.name+'」，点「索引」生效');};
+      chip.onclick=async()=>{document.getElementById('ppvault').value=v.path;await post2('/prep/vault/set',{path:v.path});toast('已选「'+v.name+'」，点「索引」建立检索');};
       box.appendChild(chip);
     });
     if(!(d.vaults||[]).length) box.innerHTML='<span style="color:var(--dim);font-size:12px">未发现 Obsidian 库，可手动填路径</span>';

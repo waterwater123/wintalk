@@ -167,6 +167,12 @@ def make_handler(hub: Hub, session, stop_flag):
                 ok = pr.remove_doc(body.get("source")) if pr else False
                 self._json({"ok": ok})
                 return
+            if self.path == "/prep/vault/set":
+                pr = session.prep
+                if pr:
+                    pr.set_vault(body.get("path") or "")
+                self._json({"ok": True, "vault": pr.vault if pr else ""})
+                return
             if self.path == "/prep/vault":
                 pr = session.prep
                 if not pr:
