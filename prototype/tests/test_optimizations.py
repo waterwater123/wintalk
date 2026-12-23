@@ -84,7 +84,7 @@ class TestPromptPrefix(unittest.TestCase):
 class TestOpenerContract(unittest.TestCase):
     def test_card_sys_requires_opener(self):
         self.assertIn('"opener"', llm.CARD_SYS)
-        self.assertIn("可直接念出口", llm.CARD_SYS)
+        self.assertIn("可直接说出口", llm.CARD_SYS)
 
     def test_t3_leaves_opener_empty(self):
         self.assertIn("opener 留空", llm.CARD_SYS)
@@ -194,8 +194,8 @@ class TestTermDomain(unittest.TestCase):
         self.assertIn("G1（JVM 垃圾回收器）", st2.glossary())
 
     def test_card_sys_requires_domain_anchor(self):
-        self.assertIn("领域注", llm.CARD_SYS)
-        self.assertIn("按该领域理解", llm.CARD_SYS)
+        self.assertIn("本场专名", llm.CARD_SYS)  # 通用化后锚定本场材料词表，替代固定领域注
+        self.assertIn("不静默跨域猜测", llm.CARD_SYS)
 
 
 class TestForcedCutWait(unittest.TestCase):
@@ -451,7 +451,7 @@ class TestScriptAlways(unittest.TestCase):
     """话术不再只在有漏洞时给：每张非 T3 卡都要有一句可念的下一句。"""
     def test_script_not_conditional_on_flaw(self):
         self.assertNotIn("若 flaw 非空", llm.CARD_SYS)
-        self.assertIn("一句可直接念的下一句", llm.CARD_SYS)
+        self.assertIn("一句可直接说的下一句", llm.CARD_SYS)
 
 
 class TestPrepVault(unittest.TestCase):
