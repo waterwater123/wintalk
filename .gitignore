@@ -29,3 +29,6 @@ __pycache__/
 .venv/
 .venv*/
 prototype/swift/capture
+
+# 本地复盘（含真实会议内容，不入库）
+docs/review-local/

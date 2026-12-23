@@ -186,6 +186,27 @@
   .src{font-size:11px;color:#0369a1;margin-top:4px}
   .src.mine{color:#1d4ed8}
   .verify{font-size:11px;color:#b45309;margin-top:4px}
+  /* 试问 · 验证材料效果 */
+  .askres{border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px;background:var(--panel)}
+  .askres.bare{background:#f8fafc}
+  .askhead{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+  .asktag{font-size:11px;padding:2px 8px;border-radius:7px;font-weight:700}
+  .asktag.used{background:rgba(22,163,74,.13);color:#15803d}
+  .asktag.none{background:rgba(217,119,6,.14);color:#c2410c}
+  .asktag.bare{background:rgba(100,116,139,.14);color:#475569}
+  .askms{margin-left:auto;color:var(--dim);font-size:11px}
+  .askq{color:var(--dim);font-size:12px;margin-bottom:6px}
+  .askres .opener .say{font-size:14px}
+  .askres .speak2 .say{font-size:13px}
+  .askres .opener,.askres .speak2{padding:8px 10px;margin-bottom:6px}
+  .askhits{font-size:12px;font-weight:700;margin-top:8px;color:#334155}
+  .hit{border:1px solid var(--line);border-radius:8px;margin-top:6px;padding:6px 8px;background:#fff}
+  .hit summary{cursor:pointer;font-size:12px;color:#334155}
+  .hitscore{color:var(--dim);font-size:11px;margin-left:6px}
+  .hit pre{white-space:pre-wrap;font-size:12px;line-height:1.6;color:#475569;margin:6px 0 0;font-family:inherit}
+  .askhint{color:#c2410c;font-size:12px;margin-top:8px;line-height:1.6}
+  .askprep{color:var(--dim);font-size:11px;margin-top:8px}
+  .askerr{color:#dc2626;font-size:12px;margin-top:8px}
   .cbar{display:flex;align-items:center;gap:4px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
   .cbar .lat{margin-left:auto;color:var(--dim);font-size:11px;font-variant-numeric:tabular-nums}
   .cbtn{background:transparent;border:none;color:#9aa4b2;border-radius:7px;padding:4px 8px;font-size:13px;cursor:pointer}
@@ -322,7 +343,7 @@
                 <button id="lockBtn" title="锁定当前卡：不被合并改写、不被新卡抽走（L）">🔒 锁定</button>
               </span>
             </div>
-            <div id="cardBox"><div class="empty">等待问题…<br><span style="font-size:12px">对方提问后，这里会出现「开口句 + 话术」应答卡<br>后端未启动？先在 prototype/ 运行 <b>python -m wintalk.cli --source capture</b></span></div></div>
+            <div id="cardBox"><div class="empty">等待问题…<br><span style="font-size:12px">对方提问后，这里会出现「开口句 + 话术」应答卡</span></div></div>
           </div>
           <button class="arrow disabled" id="nextBtn" title="下一张（→）">›</button>
         </div>
@@ -378,6 +399,18 @@
   <h3>会前准备</h3>
   <div class="sub">开会前把背景交给助手：<b>主题</b>定立场，<b>材料 / Obsidian</b>给事实（会标来源），<b>热词</b>提高识别率。全部只在本机。</div>
   <div class="row2"><button class="pbtn primary" id="ppsave">保存</button><button class="pbtn" id="ppclose">关闭</button></div>
+  <div class="sect">
+    <div class="prt">试问 · 验证材料效果</div>
+    <div style="color:var(--dim);font-size:12px;line-height:1.6;margin-bottom:6px">输入对方可能问的问题，走与会议<b>相同</b>的检索+出卡链路：看命中了哪些材料片段、答案引了哪些来源。不进会议、不出现在轮播。Enter 试问，Shift+Enter 换行。</div>
+    <textarea id="ppask" rows="2" placeholder="例：你们这套架构的业务规模有多大？结合你的项目说说…"></textarea>
+    <div class="prow" style="margin-top:6px">
+      <button class="pbtn primary" id="ppaskgo">试问（用材料）</button>
+      <button class="pbtn" id="ppaskbare">对照：不用材料</button>
+    </div>
+    <div id="ppaskstat" style="color:var(--dim);font-size:12px;margin-top:6px"></div>
+    <div id="ppaskout"></div>
+    <div id="ppaskbareout"></div>
+  </div>
   <div class="sect">
     <div class="prt">会议主题 / 目标</div>
     <textarea id="pptopic" rows="3" placeholder="例：今天要把 A 方案那版签下来；不能被压到四周交付"></textarea>
@@ -568,6 +601,7 @@ let openPanelId=null;
 function openPanel(id){
   openPanelId=id;
   PANELS.forEach(x=>{const el=$(x);if(el)el.style.display=(x===id)?'block':'none';});
+  const op=$(id);if(op)op.scrollTop=0;
   Object.entries(NAV_FOR).forEach(([p,n])=>{const el=$(n);if(el)el.classList.toggle('active',p===id);});
 }
 function closePanels(){openPanelId=null;PANELS.forEach(x=>{const el=$(x);if(el)el.style.display='none';});
@@ -764,6 +798,7 @@ function askFix(uid,el){
    - card_update：锁定卡忽略；否则原地更新（当前卡则重绘+闪烁）。
    - ‹ › / 圆点 / 计数 / ＋N 角标点击跳转；跳到最新即清角标。 */
 let cards=[], currentIndex=0, followNewest=true, unseen=0;
+let backendOnline=false;   // 由 SSE 连接状态驱动，空卡提示据此显示
 const locked=new Set();
 function cur(){return cards[currentIndex]||null;}
 
@@ -799,10 +834,16 @@ function renderChrome(){
   else lb.textContent='🔒 锁定';
   cardBox.classList.toggle('locked',!!c&&locked.has(c.id));
 }
+function emptyCardHtml(){
+  const tail=backendOnline
+    ? '后端已连接 · 点右上「开始会议」或按空格开始'
+    : '后端未启动？先在 prototype/ 运行 <b>python -m wintalk.cli --source capture</b>';
+  return '<div class="empty">等待问题…<br><span style="font-size:12px">对方提问后，这里会出现「开口句 + 话术」应答卡<br>'+tail+'</span></div>';
+}
 function renderCard(){
   const c=cur();
   if(!c){
-    cardBox.innerHTML='<div class="empty">等待问题…<br><span style="font-size:12px">对方提问后，这里会出现「开口句 + 话术」应答卡<br>后端未启动？先在 prototype/ 运行 <b>python -m wintalk.cli --source capture</b></span></div>';
+    cardBox.innerHTML=emptyCardHtml();
     return;
   }
   let h=`<div class="q"></div>`;
@@ -1025,10 +1066,21 @@ $('vnsok').onclick=()=>press($('vnsok'),async()=>{
 async function loadPrep(){
   try{
     const d=await (await fetch('/prep')).json();
-    $('pptopic').value=d.topic||'';
-    $('ppnotes').value=d.notes||'';
+    if(document.activeElement!==$('pptopic'))$('pptopic').value=d.topic||'';
+    if(document.activeElement!==$('ppnotes'))$('ppnotes').value=d.notes||'';
     $('ppvault').value=d.vault||'';
-    $('ppvstat').textContent=!d.vault?'未设置':(d.vault_count>0?('已索引 '+d.vault_count+' 篇：'+d.vault):('已选库（未索引）：'+d.vault+' ——点「索引」建立检索'));
+    const vs=d.vault_status||{};
+    let stat=!d.vault?'未设置':(d.vault_count>0?('已索引 '+d.vault_count+' 篇：'+esc(d.vault)):('已选库（未索引）：'+esc(d.vault)+' ——点「索引」建立检索'));
+    if(vs.stale){
+      const pp=[];
+      if(vs.newer)pp.push(vs.newer+' 个文件比索引新');
+      if(vs.missing)pp.push(vs.missing+' 个新增未索引');
+      if(vs.removed)pp.push(vs.removed+' 个已删仍在索引');
+      if(vs.missing_dir)pp.push('目录不存在');
+      stat+='<div class="askhint" style="margin-top:6px">⚠ 知识库已变化：'+esc(pp.join('、'))+'。<button class="pbtn primary" id="ppreindex" style="margin-left:6px;padding:2px 10px">重新索引</button></div>';
+    }
+    $('ppvstat').innerHTML=stat;
+    const ri=$('ppreindex');if(ri)ri.onclick=()=>$('ppvindex').click();
     const box=$('ppdocs');box.innerHTML='';
     (d.docs||[]).forEach(x=>{
       const div=document.createElement('div');div.className='pitem';
@@ -1060,6 +1112,24 @@ $('ppsave').onclick=()=>press($('ppsave'),async()=>{
   updateNudge();
   return{msg:'会前准备已保存'};
 });
+// 边输边自动保存（防抖 700ms）：窗口重启/重开面板也能恢复输入，不再依赖手动「保存」
+let ppSaveTimer=null;
+function ppAutoSave(){
+  clearTimeout(ppSaveTimer);
+  $('ppok').textContent='正在自动保存…';
+  ppSaveTimer=setTimeout(async()=>{
+    try{
+      await post2('/prep/topic',{topic:$('pptopic').value});
+      await post2('/prep/notes',{text:$('ppnotes').value});
+      await post2('/prep/vault/set',{path:$('ppvault').value});
+      $('ppok').textContent='✓ 已自动保存 '+new Date().toLocaleTimeString('zh-CN',{hour12:false});
+      updateNudge();
+    }catch(e){$('ppok').textContent='自动保存失败：'+(e&&e.message||e);}
+  },700);
+}
+$('pptopic').addEventListener('input',ppAutoSave);
+$('ppnotes').addEventListener('input',ppAutoSave);
+$('ppvault').addEventListener('change',ppAutoSave);
 $('ppadd').onclick=()=>press($('ppadd'),async()=>{
   const t=$('ppnotes').value.trim();
   if(!t)return{msg:'先粘贴一段材料',ok:false};
@@ -1116,6 +1186,77 @@ $('termadd').onclick=()=>press($('termadd'),async()=>{
 });
 
 // ---- 状态：设置总览 + 自检 ----
+// ---------- 试问：验证准备材料效果 ----------
+function askCardHtml(r,usePrep){
+  const c=r.card||{};
+  const tier=(c.tier||'T2').replace(/[^A-Za-z0-9]/g,'');
+  let h=`<div class="askres${usePrep?'':' bare'}">`;
+  h+=`<div class="askhead"><span class="badge ${tier}">${esc(c.tier||'T2')}</span>`;
+  h+=usePrep?(r.prep_used?'<span class="asktag used">已用会前材料</span>':'<span class="asktag none">材料未生效（无主题/背景/命中）</span>'):'<span class="asktag bare">裸答对照 · 不用材料</span>';
+  h+=`<span class="askms">首字 ${r.ttfc_ms||0}ms · 共 ${r.total_ms||0}ms</span></div>`;
+  if(usePrep&&r.entity_cards&&r.entity_cards.length){
+    h+=`<div class="askhits">🎯 点名系统卡（优先调取）：${esc(r.entity_cards.map(x=>x.split('/').pop()).join('、'))}</div>`;
+  }
+  if(c.q)h+=`<div class="askq">Q：${esc(c.q)}</div>`;
+  if(c.opener)h+=`<div class="opener"><span class="lab">开口句<br>念①</span><span class="say">${esc(c.opener)}</span></div>`;
+  if(c.script)h+=`<div class="speak2"><span class="lab">话术<br>念②</span><span class="say">${esc(c.script)}</span></div>`;
+  if(c.stance||c.a||c.flaw)h+=`<div class="refdiv">以下供参考 · 不用照念</div>`;
+  if(c.stance)h+=`<div class="stance"><span class="k">判断</span>${esc(c.stance)}</div>`;
+  if(c.a)h+=`<div class="points">${fmtRich(c.a)}</div>`;
+  if(c.flaw)h+=`<div class="flaw">漏洞：${fmtRich(c.flaw)}</div>`;
+  if(c.sources&&c.sources.length)h+=`<div class="src">来源：${esc(c.sources.join('、'))}</div>`;
+  if(c.needs_verify)h+=`<div class="verify">含未查证的事实，已标注「待核实」</div>`;
+  const hits=r.hits||[];
+  if(usePrep){
+    if(hits.length){
+      h+=`<div class="askhits">检索命中 ${hits.length} 段（关键词打分，点开展开片段）：</div>`;
+      for(const x of hits){
+        h+=`<details class="hit"><summary>${esc(x.source)}<span class="hitscore">score ${x.score}</span></summary><pre>${esc(x.snippet)}</pre></details>`;
+      }
+    }else{
+      h+=`<div class="askhint">没有检索命中——答案只基于主题/背景说明。试试材料里的原词；知识库需先点「索引」。</div>`;
+    }
+  }
+  const p=r.prep||{};
+  h+=`<div class="askprep">材料概况：主题${p.topic?'✓':'✗'} · 背景 ${p.notes_chars||0} 字 · 文档 ${p.docs||0} 篇 · 知识库 ${p.vault_docs||0} 篇${p.stale?' · <span style="color:#c2410c">⚠索引可能过期</span>':''}</div>`;
+  h+='</div>';
+  return h;
+}
+async function tryAsk(usePrep){
+  const q=$('ppask').value.trim();
+  if(!q){toast('先输入一个问题','bad');return;}
+  const btn=usePrep?$('ppaskgo'):$('ppaskbare');
+  const out=usePrep?$('ppaskout'):$('ppaskbareout');
+  btn.disabled=true;btn.classList.add('busy');
+  $('ppaskstat').textContent='检索 + 出卡中…（最长 30 秒）';
+  try{
+    const r=await post2('/prep/ask',{text:q,use_prep:usePrep});
+    if(!r.ok){out.innerHTML=`<div class="askerr">${esc(r.error||'失败')}</div>`;
+      $('ppaskstat').textContent='失败';}
+    else{out.innerHTML=askCardHtml(r,usePrep);
+      $('ppaskstat').textContent=`完成：首字 ${r.ttfc_ms}ms · 全程 ${r.total_ms}ms`;}
+  }catch(e){
+    out.innerHTML=`<div class="askerr">请求失败：${esc(e&&e.message||e)}</div>`;
+    $('ppaskstat').textContent='';
+  }finally{btn.disabled=false;btn.classList.remove('busy');
+    try{localStorage.setItem('wt_ask_'+(usePrep?'p':'b'),out.innerHTML);
+        localStorage.setItem('wt_askstat',$('ppaskstat').textContent);}catch(e){}
+  }
+}
+$('ppaskgo').onclick=()=>tryAsk(true);
+$('ppaskbare').onclick=()=>tryAsk(false);
+$('ppask').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();tryAsk(true);}
+});
+$('ppask').addEventListener('input',()=>{try{localStorage.setItem('wt_ppask',$('ppask').value);}catch(e){}});
+// 窗口重启后恢复上次试问的输入与结果
+try{
+  const q=localStorage.getItem('wt_ppask');if(q)$('ppask').value=q;
+  const ap=localStorage.getItem('wt_ask_p');if(ap)$('ppaskout').innerHTML=ap;
+  const ab=localStorage.getItem('wt_ask_b');if(ab)$('ppaskbareout').innerHTML=ab;
+  const st=localStorage.getItem('wt_askstat');if(st)$('ppaskstat').textContent=st;
+}catch(e){}
+
 async function loadSetup(){
   const box=$('setuplist');
   try{
@@ -1393,9 +1534,9 @@ loadVoices();loadVPs();updateNudge();renderCarousel();
   else if(h==='setup'){openPanel('setup');loadSetup();loadPeople();}
 })();
 const es=new EventSource('/events');
-es.onopen=()=>setStatusUI(lastState);
+es.onopen=()=>{backendOnline=true;setStatusUI(lastState);if(!cards.length)renderCard();};
 es.onmessage=e=>handle(JSON.parse(e.data));
-es.onerror=()=>{statusEl.className='live offline';statusText.textContent='重连中…';};
+es.onerror=()=>{backendOnline=false;statusEl.className='live offline';statusText.textContent='重连中…';if(!cards.length)renderCard();};
 
 // 测试钩子（原型验收用：可注入合成事件驱动轮播/转写）
 window.__wt={handle,addCard,updateCard,goTo,goNewest,openPanel,closePanels,toggleSide,setStatusUI,locked,get nLeft(){return nLeft},

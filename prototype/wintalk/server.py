@@ -6,7 +6,12 @@ from pathlib import Path
 
 from .hub import Hub
 
-UI_PATH = Path(__file__).resolve().parent.parent / "ui" / "index.html"
+# UI 单一来源：优先客户端新 UI（client/ui），旧 prototype/ui 仅作兜底（已废弃）。
+# web 端（:8765）与 Tauri 客户端共用同一份 UI；浏览器打开时 client/ui 自带假红绿灯自适应。
+_REPO = Path(__file__).resolve().parent.parent.parent
+_CLIENT_UI = _REPO / "client" / "ui" / "index.html"
+_LEGACY_UI = Path(__file__).resolve().parent.parent / "ui" / "index.html"
+UI_PATH = _CLIENT_UI if _CLIENT_UI.exists() else _LEGACY_UI
 
 
 def make_handler(hub: Hub, session, stop_flag):
@@ -104,11 +109,15 @@ def make_handler(hub: Hub, session, stop_flag):
                               "size": len(d["text"])} for d in (pr.docs if pr else [])],
                     "vault": pr.vault if pr else "",
                     "vault_count": len(pr.vault_docs) if pr else 0,
+                    "vault_status": pr.vault_status() if pr else {},
                     "terms": session.terms.list() if session.terms else [],
                 })
                 return
             if self.path == "/metrics":
                 self._json(session.metrics.session_stats())
+                return
+            if self.path == "/cards":
+                self._json({"cards": session.metrics.cards if session.metrics else []})
                 return
             if self.path == "/people":
                 # 屋里一共几个人、分别是谁（簇级归属的可见化）
@@ -190,6 +199,18 @@ def make_handler(hub: Hub, session, stop_flag):
                 pr = session.prep
                 ok = pr.add_terms(body.get("text")) if pr else False
                 self._json({"ok": ok, "terms": session.terms.list() if session.terms else []})
+                return
+            if self.path == "/cards/archive":
+                import time as _t
+                from .paths import data_path
+                cards = body.get("cards") or []
+                fp = data_path(write=True) / f"cards-archive-{int(_t.time())}.json"
+                fp.write_text(json.dumps(cards, ensure_ascii=False, indent=1), encoding="utf-8")
+                self._json({"ok": True, "count": len(cards), "file": str(fp)})
+                return
+            if self.path == "/prep/ask":
+                self._json(session.try_ask(body.get("text") or "",
+                                           use_prep=body.get("use_prep", True)))
                 return
             if self.path == "/voiceprint/new":
                 pid = session.new_profile(body.get("name"))

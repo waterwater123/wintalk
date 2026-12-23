@@ -181,6 +181,8 @@ class Session:
         self._line_uids = {}       # uid → lines 下标（纠正归属时同步纪要）
         self._alert_seen = {}      # code → {t, count}：同类告警去重（别刷屏）
         self._suggest_seen = {}    # (kind, cid) → ts：命名建议的节流
+        self._last_suggest_ts = 0.0  # 全局命名建议冷却
+        self._suggest_emitted = 0    # 本场已发命名建议次数
         self._cluster_identity = {}   # cid → (identity, label)：标签变化时回改旧句
         # 识别条件诊断（为什么字会认不准）：系统音轨有没有对方 + 麦克风轨串进多少别人
         self.diag = {"sys_voice": 0.0, "mic_me": 0.0, "mic_other": 0.0,
@@ -279,6 +281,9 @@ class Session:
             self.utt_id = 0
             self.card_id = 0
             self.clusterer.reset()
+            self._suggest_seen = {}
+            self._last_suggest_ts = 0.0
+            self._suggest_emitted = 0
             self.card_for = {}
             self.utt_cluster = {}
             self.cluster_card = {}
@@ -669,6 +674,9 @@ class Session:
         self.hub.publish({"type": "cluster", "clusters": self.clusterer.snapshot(),
                           "calibration": self.calibration()})
         for sc in self.clusterer.due_suggestions():
+            if not self._suggest_allowed():
+                continue
+            self._mark_suggested()
             self.hub.publish({"type": "suggest_voice", "id": sc["id"], "label": sc["label"],
                               "seconds": round(sc["seconds"], 0), "parts": sc["parts"]})
         now = time.time()
@@ -726,8 +734,10 @@ class Session:
         except Exception as e:
             self.alert("error", "infer_failed", f"推断问题失败：{e}")
             return False
-        tier = card.get("tier") or "T2"
-        q = card.get("q") or question
+        tier = llm.resolve_tier(card)
+        q = (card.get("q") or question).strip()
+        if tier not in ("T1a", "T1b", "T2") or not q:
+            return False   # T3/碎片不出卡，与主路径一致（治推断碎片卡泄漏）
         with self.lock:
             self.card_id += 1
             cid = self.card_id
@@ -735,7 +745,7 @@ class Session:
         self._metric_card(cid, target["uid"], tier, ttfc, total, q,
                           sources=card.get("sources"),
                           needs_verify=card.get("needs_verify"),
-                          flaw=card.get("flaw", ""))
+                          flaw=card.get("flaw", ""), answer=card.get("a", ""), opener=card.get("opener", ""), script=card.get("script", ""), stance=card.get("stance", ""))
         self.hub.publish({"type": "card", "id": cid, "for": target["uid"], "tier": tier, "stance": card.get("stance", ""),
                           "q": q, "a": card.get("a", ""), "opener": card.get("opener", ""),
                           "sources": card.get("sources", []),
@@ -786,7 +796,7 @@ class Session:
         self._metric_card(cid, uid, tier, ttfc, total, q,
                           sources=card.get("sources"),
                           needs_verify=card.get("needs_verify"),
-                          flaw=card.get("flaw", ""))
+                          flaw=card.get("flaw", ""), answer=card.get("a", ""), opener=card.get("opener", ""), script=card.get("script", ""), stance=card.get("stance", ""))
         etype = "card_update" if merge_id else "card"
         self.hub.publish({"type": etype, "id": cid, "for": uid, "tier": tier, "stance": card.get("stance", ""),
                           "q": q, "a": card.get("a", ""), "opener": card.get("opener", ""),
@@ -938,7 +948,7 @@ class Session:
         self._metric_card(cid, 0, tier, ttfc, total, q,
                           sources=card.get("sources"),
                           needs_verify=card.get("needs_verify"),
-                          flaw=card.get("flaw", ""))
+                          flaw=card.get("flaw", ""), answer=card.get("a", ""), opener=card.get("opener", ""), script=card.get("script", ""), stance=card.get("stance", ""))
         self.hub.publish({"type": "corrected", "text": corr})
         # 左栏里那条"疑似对方"一并改成"你已确认"的版本
         with self.lock:
@@ -986,7 +996,7 @@ class Session:
         self._metric_card(cid, int(uid), tier, ttfc, total, q,
                           sources=card.get("sources"),
                           needs_verify=card.get("needs_verify"),
-                          flaw=card.get("flaw", ""))
+                          flaw=card.get("flaw", ""), answer=card.get("a", ""), opener=card.get("opener", ""), script=card.get("script", ""), stance=card.get("stance", ""))
         self.hub.publish({"type": "card", "id": cid, "for": int(uid), "tier": tier, "stance": card.get("stance", ""),
                           "q": q, "a": card.get("a", ""), "opener": card.get("opener", ""),
                           "sources": card.get("sources", []),
@@ -997,6 +1007,45 @@ class Session:
         return True
 
     # ---------- 选区重答（问题4） ----------
+    # ---------- 试问（会前验证材料效果） ----------
+    def try_ask(self, text, use_prep=True):
+        """走与会议相同的检索+出卡链路回答一个假设问题；不进会话、不发 SSE。
+
+        返回检索命中明细 + 材料概况，便于核对「材料是否被用上、引了哪段」。
+        use_prep=False 时跳过全部会前背景（裸答对照）。
+        """
+        text = (text or "").strip()
+        if not text:
+            return {"ok": False, "error": "问题为空"}
+        if not self.enable_llm:
+            return {"ok": False, "error": "答案模型未配置（prototype/keys.env）"}
+        pr = self.prep
+        stats = {
+            "topic": bool(pr and pr.topic),
+            "notes_chars": len(pr.notes) if pr else 0,
+            "docs": len(pr.docs) if pr else 0,
+            "vault_docs": len(pr.vault_docs) if pr else 0,
+            "vault": pr.vault if pr else "",
+            "stale": bool(pr.vault_status().get("stale")) if pr else False,
+        }
+        prep_ctx, prep_sources, hits, entities = "", [], [], []
+        if use_prep and pr is not None:
+            prep_ctx, prep_sources = pr.context(text)
+            hits = pr.search(text)
+            entities = pr.entity_cards(text)
+        glossary = self.terms.glossary() if self.terms else ""
+        extra = ("这是会前试问（没有会议上下文）：请直接针对这个问题出卡，"
+                 "用于验证会前材料是否足以支撑回答。")
+        try:
+            card, ttfc, total = llm.make_card([], text, self.api_key, glossary=glossary,
+                                              extra=extra, prep_ctx=prep_ctx,
+                                              forced_sources=prep_sources, timeout=30)
+        except Exception as e:
+            return {"ok": False, "error": f"出卡失败：{e}", "hits": hits, "prep": stats}
+        return {"ok": True, "card": card, "hits": hits, "prep": stats,
+                "entity_cards": [d["path"] for d in entities],
+                "prep_used": bool(prep_ctx), "ttfc_ms": int(ttfc), "total_ms": int(total)}
+
     def regenerate(self, text, note=""):
         """按选中内容重新回答一张卡。返回 (card_dict, ok)。"""
         text = (text or "").strip()
@@ -1026,7 +1075,7 @@ class Session:
         self._metric_card(cid, 0, tier, ttfc, total, q,
                           sources=card.get("sources"),
                           needs_verify=card.get("needs_verify"),
-                          flaw=card.get("flaw", ""))
+                          flaw=card.get("flaw", ""), answer=card.get("a", ""), opener=card.get("opener", ""), script=card.get("script", ""), stance=card.get("stance", ""))
         card = dict(card)
         card.update({"id": cid, "for": 0, "ttfc_ms": int(ttfc), "total_ms": int(total),
                      "regenerated": True, "from_text": text, "note": note or ""})
@@ -1152,6 +1201,17 @@ class Session:
 
     SUGGEST_SECONDS = 60.0     # 对方某人出现 60 秒 → 建议起名
     SUGGEST_MIN_PARTS = 4
+    SUGGEST_GLOBAL_GAP = 180.0   # 跨簇全局冷却：任意两次命名建议至少隔 3 分钟
+    SUGGEST_MAX = 3              # 每场最多 3 次（两人会议 1 次足矣，治「只有两人却反复弹」）
+
+    def _suggest_allowed(self):
+        now = time.time()
+        return (self._suggest_emitted < self.SUGGEST_MAX
+                and now - self._last_suggest_ts >= self.SUGGEST_GLOBAL_GAP)
+
+    def _mark_suggested(self):
+        self._last_suggest_ts = time.time()
+        self._suggest_emitted += 1
 
     def _maybe_suggest_name(self, cid):
         """某个"对方"簇出现够多 → 建议给**这个人**起个名字。
@@ -1166,7 +1226,10 @@ class Session:
         key = ("suggest", cid)
         if time.time() - self._suggest_seen.get(key, 0) < 300.0:
             return
+        if not self._suggest_allowed():
+            return
         self._suggest_seen[key] = time.time()
+        self._mark_suggested()
         self.hub.publish({"type": "suggest_voice", "id": cid,
                           "label": self.attributor.label_of(cid),
                           "seconds": round(c.seconds, 0), "parts": c.parts,
@@ -1471,7 +1534,7 @@ class Session:
                         self.metrics.card(cid, item["uid"], tier, ttfc, total, q,
                                          sources=card.get("sources"),
                                          needs_verify=card.get("needs_verify"),
-                                         flaw=card.get("flaw", ""))
+                                         flaw=card.get("flaw", ""), answer=card.get("a", ""), opener=card.get("opener", ""), script=card.get("script", ""), stance=card.get("stance", ""))
                         self.hub.publish({
                             "type": "card_update", "id": cid, "for": item["uid"], "tier": tier, "stance": card.get("stance", ""),
                             "q": q, "a": card.get("a", ""), "opener": card.get("opener", ""),
@@ -1486,7 +1549,7 @@ class Session:
                         self.metrics.card(cid, item["uid"], tier, ttfc, total, q,
                                          sources=card.get("sources"),
                                          needs_verify=card.get("needs_verify"),
-                                         flaw=card.get("flaw", ""))
+                                         flaw=card.get("flaw", ""), answer=card.get("a", ""), opener=card.get("opener", ""), script=card.get("script", ""), stance=card.get("stance", ""))
                         self.hub.publish({
                             "type": "card", "id": cid, "for": item["uid"], "tier": tier, "stance": card.get("stance", ""),
                             "q": q, "a": card.get("a", ""), "opener": card.get("opener", ""),

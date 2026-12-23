@@ -37,11 +37,12 @@ class Metrics:
             pass
 
     def card(self, card_id, utt_id, tier, ttfc_ms, total_ms, question="", sources=None,
-             needs_verify=False, flaw=""):
+             needs_verify=False, flaw="", answer="", opener="", script="", stance=""):
         rec = {"kind": "card", "card_id": card_id, "utt_id": utt_id, "tier": tier,
                "ttfc_ms": int(ttfc_ms), "total_ms": int(total_ms),
                "question": question[:200], "sources": sources or [],
                "needs_verify": bool(needs_verify), "has_flaw": bool(flaw),
+               "answer": answer, "opener": opener, "script": script, "stance": stance,
                "clicked": False}
         self.cards.append(rec)
         self._w(rec)
