@@ -164,6 +164,9 @@
   #cardBox.flash{animation:flash .8s ease}
   @keyframes flash{from{box-shadow:0 0 0 3px rgba(5,150,105,.45)}to{box-shadow:0 2px 10px rgba(30,40,60,.06)}}
   #cardBox .q{font-size:15px;font-weight:700;line-height:1.5;margin-bottom:12px}
+  .moverow{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 8px}
+  .movebtn{font-size:12px;padding:3px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--dim);cursor:pointer}
+  .movebtn.on{background:rgba(5,150,105,.12);border-color:rgba(5,150,105,.4);color:#065f46;font-weight:700}
   .opener{display:flex;align-items:center;gap:12px;background:rgba(5,150,105,.08);border:1px solid rgba(5,150,105,.3);
     border-radius:11px;padding:12px 14px;margin-bottom:10px}
   .opener .lab{font-size:11px;color:var(--accent);font-weight:700;border-right:1px solid rgba(52,211,153,.35);
@@ -414,6 +417,10 @@
   <div class="sect">
     <div class="prt">会议主题 / 目标</div>
     <textarea id="pptopic" rows="3" placeholder="例：今天要把 A 方案那版签下来；不能被压到四周交付"></textarea>
+  </div>
+  <div class="sect">
+    <div class="prt">本场目标（我想要什么 · 决定建议方向）</div>
+    <textarea id="ppgoal" rows="2" placeholder="例：守住价格但别撕破脸 / 搞清他到底知道多少 / 让对方接受方案 / 建立信任"></textarea>
   </div>
   <div class="sect">
     <div class="prt">背景材料（粘贴 或 上传 .md/.txt/.csv/.json）</div>
@@ -840,6 +847,11 @@ function emptyCardHtml(){
     : '后端未启动？先在 prototype/ 运行 <b>python -m wintalk.cli --source capture</b>';
   return '<div class="empty">等待问题…<br><span style="font-size:12px">对方提问后，这里会出现「开口句 + 话术」应答卡<br>'+tail+'</span></div>';
 }
+function moveVariant(c,move){
+  if(!move||move===c.move)return {opener:c.opener||'',script:c.script||''};
+  const a=(c.alts||[]).find(x=>x.move===move);
+  return a?{opener:a.opener||'',script:a.script||''}:{opener:c.opener||'',script:c.script||''};
+}
 function renderCard(){
   const c=cur();
   if(!c){
@@ -847,8 +859,12 @@ function renderCard(){
     return;
   }
   let h=`<div class="q"></div>`;
-  if(c.opener)h+=`<div class="opener"><span class="lab">开口句<br>念①</span><span class="say"></span><button class="copy" data-act="copy-opener" title="复制（文字沟通/会后整理时用）">⧉</button></div>`;
-  if(c.script)h+=`<div class="speak2"><span class="lab">话术<br>接着念②</span><span class="say"></span><button class="copy" data-act="copy-script" title="复制（文字沟通/会后整理时用）">⧉</button></div>`;
+  const selMove=c._selMove||c.move||'';
+  const mv=moveVariant(c,selMove);
+  const moves=[];if(c.move)moves.push(c.move);(c.alts||[]).forEach(a=>{if(a.move&&!moves.includes(a.move))moves.push(a.move);});
+  if(moves.length>1){h+='<div class="moverow">'+moves.map(m=>'<button class="movebtn'+(m===selMove?' on':'')+'" data-move="'+esc(m)+'">'+esc(m)+(m===c.move?' ★':'')+'</button>').join('')+'</div>';}
+  if(mv.opener)h+=`<div class="opener"><span class="lab">开口句<br>念①</span><span class="say"></span><button class="copy" data-act="copy-opener" title="复制（文字沟通/会后整理时用）">⧉</button></div>`;
+  if(mv.script)h+=`<div class="speak2"><span class="lab">话术<br>接着念②</span><span class="say"></span><button class="copy" data-act="copy-script" title="复制（文字沟通/会后整理时用）">⧉</button></div>`;
   if(c.stance||c.a||c.flaw)h+=`<div class="refdiv">以下供参考 · 不用照念</div>`;
   if(c.stance)h+=`<div class="stance"><span class="k">判断</span><span class="sv"></span></div>`;
   if(c.a)h+=`<div class="points"></div>`;
@@ -863,17 +879,18 @@ function renderCard(){
   if(c._mine)h+=`<div class="src mine">你实际说：${esc(c._mine)}</div>`;
   h+=`<div class="cbar"><button class="cbtn" data-act="copy-a" title="复制答案（文字沟通/会后整理时用）">⧉</button><button class="cbtn" data-act="regen" title="针对这个问题重新回答">↻</button><span class="lat">首字 ${Math.round(c.ttfc_ms||0)}ms · 共 ${Math.round(c.total_ms||0)}ms</span></div>`;
   cardBox.innerHTML=h;
+  cardBox.querySelectorAll('.movebtn').forEach(b=>{b.onclick=(e)=>{e.stopPropagation();c._selMove=b.getAttribute('data-move');renderCard();};});
   cardBox.querySelector('.q').textContent=c.q||'';
-  if(c.opener)cardBox.querySelector('.opener .say').textContent=c.opener;
-  if(c.script)cardBox.querySelector('.speak2 .say').textContent=c.script;
+  if(mv.opener)cardBox.querySelector('.opener .say').textContent=mv.opener;
+  if(mv.script)cardBox.querySelector('.speak2 .say').textContent=mv.script;
   if(c.stance)cardBox.querySelector('.stance .sv').textContent=c.stance;
   if(c.a)cardBox.querySelector('.points').innerHTML=fmtRich(c.a);
   if(c.flaw)cardBox.querySelector('.flaw').innerHTML='漏洞：'+fmtRich(c.flaw);
   cardBox.querySelectorAll('[data-act]').forEach(b=>{
     b.onclick=(e)=>{e.stopPropagation();
       const a=b.getAttribute('data-act');
-      if(a==='copy-opener')copyText(c.opener||'');
-      else if(a==='copy-script')copyText(c.script||'');
+      if(a==='copy-opener')copyText(mv.opener||'');
+      else if(a==='copy-script')copyText(mv.script||'');
       else if(a==='copy-a')copyText((c.a||'').replace(/\*\*/g,''));
       else if(a==='regen')openRegen(c.q||c.a||'');
     };
@@ -1067,6 +1084,7 @@ async function loadPrep(){
   try{
     const d=await (await fetch('/prep')).json();
     if(document.activeElement!==$('pptopic'))$('pptopic').value=d.topic||'';
+    if(document.activeElement!==$('ppgoal'))$('ppgoal').value=d.goal||'';
     if(document.activeElement!==$('ppnotes'))$('ppnotes').value=d.notes||'';
     $('ppvault').value=d.vault||'';
     const vs=d.vault_status||{};
@@ -1106,6 +1124,7 @@ async function loadVaults(){
 }
 $('ppsave').onclick=()=>press($('ppsave'),async()=>{
   await post2('/prep/topic',{topic:$('pptopic').value});
+      await post2('/prep/goal',{goal:$('ppgoal').value});
   await post2('/prep/notes',{text:$('ppnotes').value});
   await post2('/prep/vault/set',{path:$('ppvault').value});
   $('ppok').textContent='已保存。开会前点「开始会议」即可生效。';
@@ -1120,6 +1139,7 @@ function ppAutoSave(){
   ppSaveTimer=setTimeout(async()=>{
     try{
       await post2('/prep/topic',{topic:$('pptopic').value});
+      await post2('/prep/goal',{goal:$('ppgoal').value});
       await post2('/prep/notes',{text:$('ppnotes').value});
       await post2('/prep/vault/set',{path:$('ppvault').value});
       $('ppok').textContent='✓ 已自动保存 '+new Date().toLocaleTimeString('zh-CN',{hour12:false});
@@ -1128,6 +1148,7 @@ function ppAutoSave(){
   },700);
 }
 $('pptopic').addEventListener('input',ppAutoSave);
+$('ppgoal').addEventListener('input',ppAutoSave);
 $('ppnotes').addEventListener('input',ppAutoSave);
 $('ppvault').addEventListener('change',ppAutoSave);
 $('ppadd').onclick=()=>press($('ppadd'),async()=>{
