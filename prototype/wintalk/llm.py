@@ -39,6 +39,8 @@ B. 不是提问而是陈述观点 → 看有无逻辑漏洞或事实问题，有
   "sources": ["支撑事实性内容的来源文件名；没有留空数组"],
   "flaw": "对方话里的逻辑漏洞或事实问题，一句话；没有空串",
   "script": "一句可直接说的下一句（≤40字，表态型推进/反驳 / 倾听型共情/追问）；非T3都给，T3留空",
+  "move": "推荐方向（对抗|建议|提示|倾听|澄清），服务本场目标的最有利一步",
+  "alts": [{"move":"备选方向","opener":"该方向开口句","script":"该方向下一句"}],
   "merge": false,
   "merged_question": ""
 }
@@ -55,7 +57,8 @@ B. 不是提问而是陈述观点 → 看有无逻辑漏洞或事实问题，有
 8. 【排版】answer 第一行结论、分点换行、重点加粗；flaw/script 一句话。
 9. 【结合本人背景】问题要求结合「我」的项目/经验/实际时，优先用【会前背景】里「我」的经历组织；背景没有则第一行 [方括号] 写明缺什么，再给骨架，禁止只给通用定义。
 10. 【口径待定不装确定】材料里标 ❓/待确认/两套口径/未实证 的事项，answer 必须显式标「口径待定/需确认」，禁单一确定结论；来源冲突把冲突点出来，不静默选边。
-11. 【不附和错误前提】对方问句的前提若与材料/上下文矛盾，先纠正前提再答，不得顺着说「对」。"""
+11. 【不附和错误前提】对方问句的前提若与材料/上下文矛盾，先纠正前提再答，不得顺着说「对」。
+12. 【目标驱动选方向】先看【本场目标】，选最服务它、代价最低的方向作 move，opener/script/answer 按该方向写；另给 2 个备选方向 alts（各含 move+opener+script）供用户切换。权衡关系/情绪/长期代价——有时倾听/提示/让步比反驳更有利；不必回应时 move 可为「不答」、tier=T3。"""
 
 GATE_SYS = """你只做一件事：判断「对方刚说」这句是否需要参会人「我」回应。
 
@@ -274,6 +277,13 @@ def make_card(context_lines, text, api_key, glossary="", prev_question="", extra
     merged = (obj.get("merged_question") or "").strip()
     merge = bool(obj.get("merge")) and bool(merged)
     q = merged or (obj.get("question") or "").strip()
+    move = (obj.get("move") or "建议").strip()
+    alts = []
+    for a in (obj.get("alts") or []):
+        if isinstance(a, dict) and a.get("move"):
+            alts.append({"move": str(a.get("move", "")).strip(),
+                         "opener": str(a.get("opener", "")).strip(),
+                         "script": str(a.get("script", "")).strip()})
     return {
         "tier": (obj.get("tier") or "").strip(),
         "stance": (obj.get("stance") or "").strip(),
@@ -284,6 +294,7 @@ def make_card(context_lines, text, api_key, glossary="", prev_question="", extra
         "flaw": (obj.get("flaw") or "").strip(),
         "script": (obj.get("script") or "").strip(),
         "opener": (obj.get("opener") or "").strip(),
+        "move": move, "alts": alts,
         "merge": merge,
     }, ttfc, total
 

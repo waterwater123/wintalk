@@ -80,6 +80,7 @@ class Prep:
         self._explicit_dir = bool(store_dir)   # 显式指定过目录 → 不被兼容层改写
         self.terms = terms
         self.topic = ""
+        self.goal = ""             # 本场目标：我想要什么（决定建议方向）
         self.notes = ""            # 手写/粘贴的补充材料
         self.docs = []             # [{source, text, added}]
         self.vault = ""            # Obsidian vault 路径
@@ -98,6 +99,7 @@ class Prep:
         except Exception:
             return
         self.topic = raw.get("topic", "")
+        self.goal = raw.get("goal", "")
         self.notes = raw.get("notes", "")
         self.docs = raw.get("docs", [])
         self.vault = raw.get("vault", "")
@@ -110,7 +112,7 @@ class Prep:
                 self.dir = default_dir(write=True)  # 首次写入时触发目录迁移
             self.dir.mkdir(parents=True, exist_ok=True)
             self._file.write_text(json.dumps({
-                "topic": self.topic, "notes": self.notes, "docs": self.docs,
+                "topic": self.topic, "goal": self.goal, "notes": self.notes, "docs": self.docs,
                 "vault": self.vault, "vault_docs": self.vault_docs,
                 "vault_indexed_at": self.vault_indexed_at,
             }, ensure_ascii=False), encoding="utf-8")
@@ -122,6 +124,11 @@ class Prep:
         self.topic = (topic or "").strip()
         self.save()
         return self.topic
+
+    def set_goal(self, goal):
+        self.goal = (goal or "").strip()
+        self.save()
+        return self.goal
 
     def set_notes(self, text):
         self.notes = (text or "").strip()
@@ -432,6 +439,8 @@ class Prep:
     def context(self, question, topic=True, topk=8):
         """返回 (上下文文本, 来源列表)。系统卡优先 + 多窗口检索，按优先级装配不超预算。"""
         blocks = []  # (文本, [来源])，按优先级排序
+        if self.goal:
+            blocks.append(("【本场目标（我想要的，建议方向须服务它）】\n" + self.goal, []))
         if topic and self.topic:
             blocks.append(("【会议主题/目标】\n" + self.topic, []))
         vocab = self.meeting_vocab()

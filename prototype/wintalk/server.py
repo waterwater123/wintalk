@@ -104,6 +104,7 @@ def make_handler(hub: Hub, session, stop_flag):
                 pr = session.prep
                 self._json({
                     "topic": pr.topic if pr else "",
+                    "goal": pr.goal if pr else "",
                     "notes": pr.notes if pr else "",
                     "docs": [{"source": d["source"], "added": d.get("added", ""),
                               "size": len(d["text"])} for d in (pr.docs if pr else [])],
@@ -162,6 +163,12 @@ def make_handler(hub: Hub, session, stop_flag):
                 pr = session.prep
                 if pr:
                     pr.set_topic(body.get("topic") or "")
+                self._json({"ok": True})
+                return
+            if self.path == "/prep/goal":
+                pr = session.prep
+                if pr:
+                    pr.set_goal(body.get("goal") or "")
                 self._json({"ok": True})
                 return
             if self.path == "/prep/notes":

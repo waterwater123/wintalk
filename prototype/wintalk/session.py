@@ -747,7 +747,7 @@ class Session:
                           needs_verify=card.get("needs_verify"),
                           flaw=card.get("flaw", ""), answer=card.get("a", ""), opener=card.get("opener", ""), script=card.get("script", ""), stance=card.get("stance", ""))
         self.hub.publish({"type": "card", "id": cid, "for": target["uid"], "tier": tier, "stance": card.get("stance", ""),
-                          "q": q, "a": card.get("a", ""), "opener": card.get("opener", ""),
+                          "q": q, "a": card.get("a", ""), "opener": card.get("opener", ""), "move": card.get("move", ""), "alts": card.get("alts", []),
                           "sources": card.get("sources", []),
                           "needs_verify": card.get("needs_verify", False),
                           "flaw": card.get("flaw", ""), "script": card.get("script", ""),
@@ -799,7 +799,7 @@ class Session:
                           flaw=card.get("flaw", ""), answer=card.get("a", ""), opener=card.get("opener", ""), script=card.get("script", ""), stance=card.get("stance", ""))
         etype = "card_update" if merge_id else "card"
         self.hub.publish({"type": etype, "id": cid, "for": uid, "tier": tier, "stance": card.get("stance", ""),
-                          "q": q, "a": card.get("a", ""), "opener": card.get("opener", ""),
+                          "q": q, "a": card.get("a", ""), "opener": card.get("opener", ""), "move": card.get("move", ""), "alts": card.get("alts", []),
                           "sources": card.get("sources", []),
                           "needs_verify": card.get("needs_verify", False),
                           "flaw": card.get("flaw", ""), "script": card.get("script", ""),
@@ -959,7 +959,7 @@ class Session:
                               "speaker": "对方（你已确认）", "text": corr})
             self.pending_other = [x for x in self.pending_other if x["uid"] != last["uid"]]
         self.hub.publish({"type": "card_update", "id": cid, "for": 0, "tier": tier, "stance": card.get("stance", ""),
-                          "q": q, "a": card.get("a", ""), "opener": card.get("opener", ""),
+                          "q": q, "a": card.get("a", ""), "opener": card.get("opener", ""), "move": card.get("move", ""), "alts": card.get("alts", []),
                           "sources": card.get("sources", []),
                           "needs_verify": card.get("needs_verify", False),
                           "flaw": card.get("flaw", ""), "script": card.get("script", ""),
@@ -998,7 +998,7 @@ class Session:
                           needs_verify=card.get("needs_verify"),
                           flaw=card.get("flaw", ""), answer=card.get("a", ""), opener=card.get("opener", ""), script=card.get("script", ""), stance=card.get("stance", ""))
         self.hub.publish({"type": "card", "id": cid, "for": int(uid), "tier": tier, "stance": card.get("stance", ""),
-                          "q": q, "a": card.get("a", ""), "opener": card.get("opener", ""),
+                          "q": q, "a": card.get("a", ""), "opener": card.get("opener", ""), "move": card.get("move", ""), "alts": card.get("alts", []),
                           "sources": card.get("sources", []),
                           "needs_verify": card.get("needs_verify", False),
                           "flaw": card.get("flaw", ""), "script": card.get("script", ""),
@@ -1080,7 +1080,7 @@ class Session:
         card.update({"id": cid, "for": 0, "ttfc_ms": int(ttfc), "total_ms": int(total),
                      "regenerated": True, "from_text": text, "note": note or ""})
         self.hub.publish({"type": "card", "id": cid, "for": 0, "tier": tier, "stance": card.get("stance", ""),
-                          "q": q, "a": card.get("a", ""), "opener": card.get("opener", ""),
+                          "q": q, "a": card.get("a", ""), "opener": card.get("opener", ""), "move": card.get("move", ""), "alts": card.get("alts", []),
                           "sources": card.get("sources", []),
                           "needs_verify": card.get("needs_verify", False),
                           "flaw": card.get("flaw", ""), "script": card.get("script", ""),
@@ -1537,7 +1537,7 @@ class Session:
                                          flaw=card.get("flaw", ""), answer=card.get("a", ""), opener=card.get("opener", ""), script=card.get("script", ""), stance=card.get("stance", ""))
                         self.hub.publish({
                             "type": "card_update", "id": cid, "for": item["uid"], "tier": tier, "stance": card.get("stance", ""),
-                            "q": q, "a": card.get("a", ""), "opener": card.get("opener", ""),
+                            "q": q, "a": card.get("a", ""), "opener": card.get("opener", ""), "move": card.get("move", ""), "alts": card.get("alts", []),
                             "hint": hint,
                             "sources": card.get("sources", []),
                             "needs_verify": card.get("needs_verify", False),
@@ -1552,7 +1552,7 @@ class Session:
                                          flaw=card.get("flaw", ""), answer=card.get("a", ""), opener=card.get("opener", ""), script=card.get("script", ""), stance=card.get("stance", ""))
                         self.hub.publish({
                             "type": "card", "id": cid, "for": item["uid"], "tier": tier, "stance": card.get("stance", ""),
-                            "q": q, "a": card.get("a", ""), "opener": card.get("opener", ""),
+                            "q": q, "a": card.get("a", ""), "opener": card.get("opener", ""), "move": card.get("move", ""), "alts": card.get("alts", []),
                             "hint": hint,
                             "sources": card.get("sources", []),
                             "needs_verify": card.get("needs_verify", False),
