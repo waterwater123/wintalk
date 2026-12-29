@@ -67,7 +67,7 @@ def make_handler(hub: Hub, session, stop_flag):
                     hub.unsubscribe(q)
                 return
             if self.path == "/setup":
-                proto = UI_PATH.parent.parent
+                proto = _REPO / "prototype"  # 模型/采集助手在 prototype/，不随 UI_PATH(可能在 client/)走
                 self._json({"items": session.setup_status(proto / "models", proto / "swift" / "capture")})
                 return
             if self.path == "/state":
