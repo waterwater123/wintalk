@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$(pwd)"; PROTO="$ROOT/prototype"
-RELEASE_TAG="v1.0.0-beta.1"   # 预编译采集助手所在的 release
+RELEASE_TAG="v1.0.0"   # 预编译采集助手所在的 release
 say(){ printf "\n\033[1;32m== %s\033[0m\n" "$*"; }
 warn(){ printf "\033[1;33m! %s\033[0m\n" "$*"; }
 die(){ printf "\033[1;31m✗ %s\033[0m\n" "$*" >&2; exit 1; }
@@ -20,10 +20,11 @@ PY="$PROTO/.venv/bin/python"
 
 say "2/5 安装依赖（torch/torchaudio 已钉版本，勿改）"
 if command -v uv >/dev/null 2>&1; then
-  uv pip install --python "$PY" -r requirements.txt
+  # uv 默认 HTTP 超时 30s，大 wheel（torch ~77MB）慢网会超时 → 抬到 300s
+  UV_HTTP_TIMEOUT=300 uv pip install --python "$PY" -r requirements.txt
 else
   "$PY" -m pip install --upgrade pip >/dev/null
-  "$PY" -m pip install -r requirements.txt
+  "$PY" -m pip install --timeout 120 --retries 5 -r requirements.txt
 fi
 
 say "3/5 下载模型（silero + paraformer + SenseVoice，约 2GB，已就绪自动跳过）"

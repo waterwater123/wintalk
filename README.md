@@ -37,7 +37,7 @@ WinTalk 是你的**实时谈话副驾驶**：对方质疑你、追问你、给�
 
 你只管照常说话，它负责让你**接得住、答得准、说得赢**。会中应答是核心，会后纪要按需生成。
 
-## 核心能力（v1.0.0-beta.1）
+## 核心能力（v1.0.0）
 
 - **实时转写（全本地）**：流式 ASR 增量出字 + SenseVoice 闭段终稿复认——术语碎片大幅减少、补回吞字、带回标点。
 - **混合会议自动归属**：线上的人走系统音轨、同屋的人走麦克风聚类，两路都出卡；外放时同一句话两路都收到，按内容自动去重，**无需手动切模式**。
@@ -78,6 +78,14 @@ cd prototype && .venv/bin/python -m wintalk.cli --source capture
 > 首次运行会自动补齐缺失模型（`--no-download` 可关）；CAM++ 声纹模型首次运行自动拉取。
 > 需要 `python3 (3.11+)`、`curl`；有 `uv` 时优先用它装依赖。
 > 采集助手：有 `swiftc` 就本地编译，**没有则自动下载预编译版（Apple Silicon）**——无需 Xcode CLT。Intel Mac 需自行编译。
+
+### 桌面客户端（可选，推荐）
+
+不想用浏览器？下载打包好的 macOS app（Apple Silicon）：
+
+- **[Releases 下载 WinTalk-macos-arm64.app.zip](https://github.com/waterwater123/wintalk/releases/latest)** → 解压 → **首次右键「打开」**（未签名/未公证，或 `xattr -dr com.apple.quarantine WinTalk.app`）。
+- 客户端是外壳，**仍需先按上面启动后端**（`127.0.0.1:8765`），app 自动连接。
+- 或源码运行：`cd client && npm install && npm run dev`（需 Node + Rust 工具链）。
 
 ### 手动安装（想逐步控制时）
 
@@ -204,7 +212,7 @@ VAD 切分 → 流式 ASR（本地 paraformer 中英双语）
 
 ## 现状与已知限制
 
-- **v1.0.0-beta.1，基本可用但仍非正式产品**：有一键安装脚本，但无磁盘镜像、无签名、无自动更新。`.app` 打包/签名是 1.0 正式版的门槛。
+- **v1.0.0（正式版）**：一键安装 + 预编译采集助手 + 模型自动下载 + 打包 `.app`（Releases 可下）。**未签名/未公证**（首次右键打开）、无自动更新；签名公证待 Apple 开发者证书。**全新机器冷启动验证待补**（见 ROADMAP §A）。
 - **仅 macOS**：采集层依赖 CoreAudio / AVAudioEngine。
 - **必须有网**：断网时应答卡不可用（转写与归属仍在本地）。
 - **声纹模板必须"只有你一个人"录**：模板里混进别人的声音 ⇒ 那一段人会被标成「我」而你会被标成「对方」。用 `prototype/tools/enroll_template.py` 录：安静房间、只有你一人、用**开会实际用的那支麦**、不戴耳机。脚本会做一致性自检，质量不达标直接拒绝保存。
