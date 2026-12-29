@@ -13,7 +13,12 @@ VAD_WIN = 512
 
 # VAD 参数：threshold 0.5 / min_silence 0.35 太激进，会在自然停顿处切段，
 # 把"项目"切成"项"+"目"（实测丢字）。改 0.35 / 0.6s 后完整。
-VAD_THRESHOLD = 0.35
+# 2026-12-29 实测（一场多人外放会议 mic 录音，手机转写为真值）：
+#   对方外放拾音差，threshold=0.35 把远端人声当噪声挡掉 → 误差 88% 是「漏识」。
+#   只调 threshold（不换模型/不改拾音）：0.35→0.10 CER 42.7%→31.5%，0.05→27.6%，
+#   救回约 44% 漏识，且「多识别/幻觉」仅 ~100 字（多收进来的基本是真话）。
+#   默认降到 0.10（折中：字准率 +11pp，错字仍只 19%）；可用 --vad-threshold 覆盖。
+VAD_THRESHOLD = 0.10
 VAD_MIN_SILENCE = 0.6
 VAD_MIN_SPEECH = 0.25
 VAD_MAX_SPEECH = 5.0
@@ -59,8 +64,9 @@ class TrackASR:
 
     def __init__(self, name, rec, vad_model, on_utterance, on_silence=None, post=None,
                  sink=None, on_partial=None, on_speech_start=None,
-                 final_rec=None, fast_question=True):
+                 final_rec=None, fast_question=True, vad_threshold=None):
         self.name = name
+        self.vad_threshold = VAD_THRESHOLD if vad_threshold is None else float(vad_threshold)
         self.rec = rec
         self.on_utterance = on_utterance
         self.on_silence = on_silence
@@ -76,7 +82,7 @@ class TrackASR:
         self.sink = sink          # 原始 PCM 落盘（recorder.write）
         cfg = sherpa_onnx.VadModelConfig()
         cfg.silero_vad.model = str(vad_model)
-        cfg.silero_vad.threshold = VAD_THRESHOLD
+        cfg.silero_vad.threshold = self.vad_threshold
         cfg.silero_vad.min_silence_duration = VAD_MIN_SILENCE
         cfg.silero_vad.min_speech_duration = VAD_MIN_SPEECH
         cfg.silero_vad.max_speech_duration = VAD_MAX_SPEECH
@@ -97,7 +103,7 @@ class TrackASR:
         if fast_question:
             fcfg = sherpa_onnx.VadModelConfig()
             fcfg.silero_vad.model = str(vad_model)
-            fcfg.silero_vad.threshold = VAD_THRESHOLD
+            fcfg.silero_vad.threshold = self.vad_threshold
             fcfg.silero_vad.min_silence_duration = FAST_Q_SILENCE
             fcfg.silero_vad.min_speech_duration = VAD_MIN_SPEECH
             fcfg.silero_vad.max_speech_duration = VAD_MAX_SPEECH
