@@ -192,6 +192,10 @@ Issues and PRs are welcome directly. Good places to start:
 MIT, see [LICENSE](LICENSE). Copyright holder: **waterwater123**.
 For commercial or dual licensing, open an [issue](https://github.com/waterwater123/wintalk/issues/new).
 
+## Community
+
+Discussed on [LINUX DO](https://linux.do).
+
 ## Acknowledgements and references
 
 - Meeting-Me (an MIT open-source meeting assistant) — reference for the capture / AEC layer; this project's code is independent and does not copy their implementation

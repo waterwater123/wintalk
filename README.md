@@ -261,6 +261,10 @@ cd wintalk/prototype && python -m wintalk.cli --source replay --file <你的音�
 MIT，见 [LICENSE](LICENSE)。版权主体：**waterwater123**。
 商用或双重授权需求请开 [Issue](https://github.com/waterwater123/wintalk/issues/new)。
 
+## 社区
+
+项目在 [LINUX DO](https://linux.do) 发布与讨论，欢迎提意见。
+
 ## 致谢与参考
 
 - Meeting-Me（MIT 开源会议助手）— 采集 / AEC 层的思路参考；本项目代码独立，未复制其实现
