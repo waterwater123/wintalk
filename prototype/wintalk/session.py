@@ -146,6 +146,7 @@ class Session:
         self.on_capture_toggle = None
         self.on_capture_stop = None
         self.enroll_seconds = 0.0
+        self._enroll_gen = 0      # 声纹录音看门狗代际（防旧看门狗误杀新录音）
         self.session_seq = 0
         self.terms = None          # 术语表（热词）
         self.prep = None           # 会前准备（主题/材料/Obsidian）
@@ -313,6 +314,12 @@ class Session:
             except Exception as e:
                 self.alert("error", "capture_start_failed", f"采集启动失败：{e}")
         self._set_state("running", sid=sid)
+        try:
+            cm = getattr(self, "comms", None); pr = self.prep
+            if cm and pr and pr.comm_id:
+                cm.mark_status(pr.comm_id, "running")
+        except Exception:
+            pass
         self.hub.publish({"type": "session_start", "sid": sid})
         return True
 
@@ -348,7 +355,9 @@ class Session:
         m = Path(models_dir)
         sv = m / "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17"
         pf = m / "sherpa-onnx-streaming-paraformer-bilingual-zh-en"
-        asr_ok = (m / "silero_vad_v5.onnx").exists() and (pf / "encoder.int8.onnx").exists()
+        # 网页采集版用 SenseVoice 终稿识别；流式 paraformer 或 SenseVoice 任一在即算 ASR 就绪
+        asr_ok = (m / "silero_vad_v5.onnx").exists() and (
+            (pf / "encoder.int8.onnx").exists() or (sv / "model.int8.onnx").exists())
         sv_ok = (sv / "model.int8.onnx").exists()
         cap_ok = Path(capture_path).exists()
         refs = len(self.vp.me_refs) if self.vp else 0
@@ -414,6 +423,13 @@ class Session:
                     self.hub.publish({"type": "memory_saved", "thread": comm.get("thread_id")})
         except Exception as e:
             self.alert("warn", "memory_save_failed", f"记忆保存失败：{e}")
+        # 会议结束：把本场排期标记为已完成（留在线程历史里，不删）
+        try:
+            cm = getattr(self, "comms", None); pr = self.prep
+            if cm and pr and pr.comm_id:
+                cm.mark_status(pr.comm_id, "done")
+        except Exception:
+            pass
         self.hub.publish({"type": "stopped", "summary": summary, "stats": stats,
                           "recording": rec_path})
         self._set_state("stopped")
@@ -519,6 +535,35 @@ class Session:
         self.hub.publish({"type": "enrolling", "seconds": seconds,
                           "profile": self._vp_profile_info(),
                           "append": bool(append)})
+        self._enroll_gen += 1
+        threading.Thread(target=self._enroll_watchdog,
+                         args=(self._enroll_gen, float(seconds)), daemon=True).start()
+        return True
+
+    def _enroll_watchdog(self, gen, seconds):
+        """没有麦克风音频时，别让“正在录音”假提示一直挂着。
+        grace 内一段音频都没收到 → 取消并告知；有音频但迟迟录不满 → 兜底超时。"""
+        time.sleep(8.0)
+        vp = self.vp
+        if gen != self._enroll_gen or vp is None or not vp.enrolling:
+            return
+        if not vp.enroll_chunks:
+            vp.enrolling = False
+            self.hub.publish({"type": "enroll_cancelled", "reason": "no_audio"})
+            return
+        time.sleep(max(seconds, 5.0) + 12.0)
+        if gen == self._enroll_gen and vp is not None and vp.enrolling:
+            vp.enrolling = False
+            vp.enroll_chunks = []
+            self.hub.publish({"type": "enroll_cancelled", "reason": "timeout"})
+
+    def cancel_enroll(self):
+        """用户手动取消录声纹。"""
+        self._enroll_gen += 1
+        if self.vp is not None:
+            self.vp.enrolling = False
+            self.vp.enroll_chunks = []
+        self.hub.publish({"type": "enroll_cancelled", "reason": "user"})
         return True
 
     def _vp_profile_info(self):

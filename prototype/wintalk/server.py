@@ -191,6 +191,10 @@ def make_handler(hub: Hub, session, stop_flag):
                                           append=bool(body.get("append", True)))
                 self._json({"ok": ok, "profiles": session.list_profiles()})
                 return
+            if self.path == "/enroll/cancel":
+                session.cancel_enroll()
+                self._json({"ok": True})
+                return
             if self.path == "/prep/topic":
                 pr = session.prep
                 if pr:
@@ -232,8 +236,10 @@ def make_handler(hub: Hub, session, stop_flag):
                 return
             if self.path == "/comms/next":
                 cm = getattr(session, "comms", None)
+                before = {c["id"] for c in cm.comms} if cm else set()
                 child = cm.next_comm(body.get("parent_id"), body.get("title"), body.get("scheduled_at")) if cm else None
-                self._json({"ok": bool(child), "comm": child})
+                existed = bool(child and child["id"] in before)
+                self._json({"ok": bool(child), "comm": child, "existed": existed})
                 return
             if self.path == "/prep/notes":
                 pr = session.prep

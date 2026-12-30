@@ -120,7 +120,8 @@ def main():
     session.web_track_sys = WebSenseVoice(vad_model, final_rec, session.on_utterance, post=terms.correct, track="sys")
     session.web_track_mic = WebSenseVoice(vad_model, final_rec, session.on_utterance, post=terms.correct, track="mic")
     session.force_mic_me = True  # 网页麦克风轨=我（按源分离）
-    session.start()  # 激活会话（不接 Mac 采集，音频只来自网页）
+    # 不自动开会：后端起来是「未开始」，用户在客户端点「开始会议」才激活录音出卡。
+    # idle 时 on_utterance 直接丢弃网页音频，不会误录/误出卡（与设置里的提示一致）。
     ip = lan_ip()
     cert, key = ensure_cert(store_dir, ip)
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); ctx.load_cert_chain(str(cert), str(key))
@@ -134,6 +135,7 @@ def main():
     http_srv.daemon_threads = True
     threading.Thread(target=http_srv.serve_forever, daemon=True).start()
     print(f"[webcapture] Mac 客户端后端(HTTP)： 127.0.0.1:{args.http_port}（Tauri 客户端代理到此）", flush=True)
+    print("[webcapture] 后端就绪（未开始）——在客户端点「开始会议」才开始录音出卡。", flush=True)
     print(f"\n[webcapture] 会议机采集页： https://{ip}:{args.port}/capture", flush=True)
     print(f"[webcapture] Mac 助手页：   https://{ip}:{args.port}/  （或 https://127.0.0.1:{args.port}/）", flush=True)
     print(f"[webcapture] 自签证书：首次访问点「高级→继续访问」。会议机需与 Mac 同一局域网。", flush=True)

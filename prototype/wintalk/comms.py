@@ -4,7 +4,7 @@
 - 长期记忆 = 用户私有 vault 的「沟通记忆/」专用文件夹（可编辑、可检索、不进公开仓库）。
 - 线程串联：comm.thread_id ↔ 记忆笔记 frontmatter.thread。
 """
-import json, time, re
+import json, time, re, uuid
 from pathlib import Path
 
 MEM_DIR = "沟通记忆"
@@ -42,7 +42,7 @@ class CommStore:
         return next((c for c in self.comms if c["id"] == cid), None)
 
     def upsert(self, comm):
-        cid = comm.get("id") or f"c-{int(time.time()*1000)}"
+        cid = comm.get("id") or f"c-{int(time.time()*1000)}-{uuid.uuid4().hex[:4]}"
         comm["id"] = cid
         comm.setdefault("thread_id", comm.get("thread_id") or _slug(comm.get("title") or cid))
         comm.setdefault("created", int(time.time()))
@@ -62,14 +62,32 @@ class CommStore:
             self.save(); return True
         return False
 
+    def mark_status(self, cid, status):
+        """更新某场状态：planned/running/done。"""
+        c = self.get(cid)
+        if not c:
+            return False
+        c["status"] = status
+        self.save()
+        return True
+
     def next_comm(self, parent_id, title=None, scheduled_at=None):
-        """增加下一场：同线程，继承角色/边界/材料，未决项→候选目标。"""
+        """增加下一场：同线程，继承角色/边界/材料，未决项→候选目标。
+        防重复：一个线程同时只保留一条“待开的下一场”（有 parent 且未完成）；
+        已有则直接返回它，不再新建，避免连点刷屏。标题用“第N场”序号。"""
         p = self.get(parent_id)
         if not p:
             return None
+        thread = p["thread_id"]
+        existing = next((c for c in self.comms
+                         if c.get("thread_id") == thread and c.get("parent_id")
+                         and c.get("status") != "done"), None)
+        if existing:
+            return existing
+        n = sum(1 for c in self.comms if c.get("thread_id") == thread)
         child = {
-            "thread_id": p["thread_id"], "parent_id": parent_id,
-            "title": title or (p.get("title", "") + "·下一场"),
+            "thread_id": thread, "parent_id": parent_id,
+            "title": title or f"第{n + 1}场",
             "scheduled_at": scheduled_at or "",
             "participants": p.get("participants", []),
             "goal": "",  # 由用户从继承的未决项里定

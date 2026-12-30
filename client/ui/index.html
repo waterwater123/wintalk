@@ -229,6 +229,28 @@
   .panel h3{margin:0 0 10px;font-size:14px;font-weight:700}
   .panel-close{position:absolute;top:10px;right:12px;width:28px;height:28px;border:none;background:transparent;color:var(--dim);font-size:18px;cursor:pointer;border-radius:7px;line-height:1;z-index:2}
   .panel-close:hover{background:rgba(5,150,105,.1);color:var(--accent)}
+  .ptabs{display:flex;gap:5px;background:#eef1f5;border-radius:10px;padding:4px;margin:0 0 14px}
+  .ptabs .ptab{flex:1;text-align:center;font-size:13px;padding:7px 0;border-radius:8px;color:var(--dim);cursor:pointer;border:none;background:transparent}
+  .ptabs .ptab.on{background:var(--panel);color:var(--accent);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .tabpane{display:none}
+  .tabpane.on{display:block}
+  .prepunit{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .prepmhead{display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(5,150,105,.06);border-bottom:1px solid var(--line)}
+  .prepmhead .lab{font-size:12px;color:var(--dim);flex:none}
+  .prempicker{flex:1;display:flex;align-items:center;justify-content:space-between;border:1px solid rgba(5,150,105,.4);background:var(--panel);border-radius:9px;padding:7px 11px;font-size:13px;font-weight:700;color:var(--fg);cursor:pointer}
+  .prempicker.open{border-color:var(--accent)}
+  .prempicker .car{color:var(--accent)}
+  .prepdd{border-bottom:1px solid var(--line);max-height:280px;overflow:auto}
+  .prepdd .ddgrp{font-size:11px;color:var(--dim);font-weight:700;padding:7px 12px 3px}
+  .prepdd .ddopt{display:flex;align-items:center;justify-content:space-between;padding:7px 12px;font-size:13px;cursor:pointer}
+  .prepdd .ddopt:hover{background:#f4f6f8}
+  .prepdd .ddopt.on{background:rgba(5,150,105,.08);color:var(--accent);font-weight:700}
+  .prepdd .ddst{font-size:11px;color:var(--dim)}
+  .prepdd .ddempty{padding:10px 12px;font-size:12px;color:var(--dim)}
+  .prepbody{padding:13px}
+  .prepunit .ptabs{background:transparent;border-radius:0;padding:0;margin:0;gap:0;border-bottom:1px solid var(--line)}
+  .prepunit .ptabs .ptab{border-radius:0;padding:9px 0;border-bottom:2px solid transparent;background:transparent;box-shadow:none}
+  .prepunit .ptabs .ptab.on{background:transparent;color:var(--accent);border-bottom-color:var(--accent);box-shadow:none}
   .panel h4,.panel .prt{margin:14px 0 6px;font-size:12px;color:var(--dim);font-weight:600}
   .panel .sub{font-size:12px;color:var(--dim);line-height:1.7;margin-bottom:10px}
   .panel .sect{margin:0 0 14px}
@@ -349,102 +371,125 @@
 
 <!-- 声纹 -->
 <div class="panel" id="vp">
-  <h3>我的声纹</h3>
-  <div class="pfstatus"><span class="pill" id="vppill">声纹：未选</span></div>
-  <div class="sub" style="margin-top:8px">录下 <b>你自己</b> 的声音做成模板：麦克风里 <span style="color:#15803d">像你 → 标「我」</span>，
-    <span style="color:#64748b">不像你 → 标「环境声」并排除出纪要</span>。解决外放/环境音被当成你说的。</div>
-  <div class="row2">
-    <button class="pbtn primary" id="enrollbtn">录我的声音（15 秒）</button>
-    <button class="pbtn" id="vpclose">关闭</button>
+  <h3>声纹</h3>
+  <div class="ptabs" data-panel="vp">
+    <button class="ptab on" data-t="me">我的声纹</button>
+    <button class="ptab" data-t="people">认人</button>
   </div>
-  <div class="sect">
-    <div class="prt">读哪几句？<span id="prompthead"></span></div>
-    <div id="promptlist" class="plist"></div>
-  </div>
-  <div class="sect">
-    <div class="prt">我的声纹档案（最多 3 个 · 固定存盘）</div>
-    <div id="vplist" class="plist"></div>
-    <div class="prow">
-      <input id="vpname" placeholder="新档案名，如 会议室麦克风">
-      <button class="pbtn" id="vpnew">新建并录音</button>
-      <button class="pbtn" id="vpappend">追加录音</button>
+  <div class="tabpane on" data-t="me">
+    <div class="pfstatus"><span class="pill" id="vppill">声纹：未选</span></div>
+    <div class="sub" style="margin-top:8px">录下 <b>你自己</b> 的声音做成模板：麦克风里 <span style="color:#15803d">像你 → 标「我」</span>，
+      <span style="color:#64748b">不像你 → 标「环境声」并排除出纪要</span>。解决外放/环境音被当成你说的。</div>
+    <div class="sect" style="margin-top:10px">
+      <div class="prt">我的声纹档案（最多 3 个 · 固定存盘）</div>
+      <div id="vplist" class="plist"></div>
+      <div class="prow">
+        <input id="vpname" placeholder="新档案名，如 会议室麦克风">
+        <button class="pbtn" id="vpnew">新建并录音</button>
+        <button class="pbtn" id="vpappend">追加录音</button>
+      </div>
+      <div style="color:var(--dim);font-size:12px;margin-top:6px">
+        开会前<b>选一个档案</b>当模板；换设备/换场地就新建一个（最多 3 个）。「追加录音」往当前档案里加，不必重录。</div>
     </div>
-    <div style="color:var(--dim);font-size:12px;margin-top:6px">
-      开会前<b>选一个档案</b>当模板；换设备/换场地就新建一个（最多 3 个）。「追加录音」往当前档案里加，不必重录。</div>
-  </div>
-  <div class="sect">
-    <div class="prt">常用的人（录一次，以后会议自动认得）</div>
-    <div class="prow">
-      <input id="othername" placeholder="称呼，如 面试官 / 王工 / 客户">
-      <button class="pbtn" id="otherenroll">录他的声音（15 秒）</button>
+    <div class="row2" style="margin-top:12px">
+      <button class="pbtn primary" id="enrollbtn">录我的声音（15 秒）</button>
     </div>
-    <div class="ok" id="otherok"></div>
-    <div style="color:var(--dim);font-size:12px;margin-top:6px">让这个人对着麦克风正常说 15 秒。存好后下次他开口就自动叫出名字（最多 10 个）。</div>
+    <div class="sect" id="vpReadSec" style="display:none">
+      <div class="prt">读哪几句？<span id="prompthead"></span></div>
+      <div id="promptlist" class="plist"></div>
+    </div>
+    <div class="ok" id="vpok"></div>
+    <div class="hintbox">· <b>录声纹请在安静环境、戴耳机</b>：录进去的背景音/别人的声音会污染模板。录完系统会自动做<b>一致性自检</b>（只保留彼此像的片段），若提示"不一致"请重录。</div>
   </div>
-  <div class="sect">
-    <div class="prt">已记住的人（本机保存，最多 10 个）</div>
-    <div id="voicelist" class="plist"></div>
+  <div class="tabpane" data-t="people">
+    <div class="sub">让系统认出<b>别人</b>：录一次，以后他开口自动叫名字。跟「录我自己」是两件事。</div>
+    <div class="sect" style="margin-top:10px">
+      <div class="prt">常用的人（录一次，以后会议自动认得）</div>
+      <div class="prow">
+        <input id="othername" placeholder="称呼，如 面试官 / 王工 / 客户">
+        <button class="pbtn" id="otherenroll">录他的声音（15 秒）</button>
+      </div>
+      <div class="ok" id="otherok"></div>
+      <div style="color:var(--dim);font-size:12px;margin-top:6px">让这个人对着麦克风正常说 15 秒。存好后下次他开口就自动叫出名字（最多 10 个）。</div>
+    </div>
+    <div class="sect">
+      <div class="prt">已记住的人（本机保存，最多 10 个）</div>
+      <div id="voicelist" class="plist"></div>
+    </div>
   </div>
-  <div class="ok" id="vpok"></div>
-  <div class="hintbox">· <b>录声纹请在安静环境、戴耳机</b>：录进去的背景音/别人的声音会污染模板。录完系统会自动做<b>一致性自检</b>（只保留彼此像的片段），若提示"不一致"请重录。</div>
 </div>
 
 <!-- 会前准备 -->
 <div class="panel" id="pp">
   <h3>会前准备</h3>
-  <div class="sub">开会前把背景交给助手：<b>主题</b>定立场，<b>材料 / Obsidian</b>给事实（会标来源），<b>热词</b>提高识别率。全部只在本机。</div>
-  <div id="ppActiveComm" style="font-size:12px;background:rgba(5,150,105,.08);border:1px solid rgba(5,150,105,.3);border-radius:9px;padding:7px 10px;margin-bottom:8px"></div>
-  <div class="row2"><button class="pbtn primary" id="ppsave">保存</button><button class="pbtn" id="ppclose">关闭</button></div>
-  <div class="sect">
-    <div class="prt">试问 · 验证材料效果</div>
-    <div style="color:var(--dim);font-size:12px;line-height:1.6;margin-bottom:6px">输入对方可能问的问题，走与会议<b>相同</b>的检索+出卡链路：看命中了哪些材料片段、答案引了哪些来源。不进会议、不出现在轮播。Enter 试问，Shift+Enter 换行。</div>
-    <textarea id="ppask" rows="2" placeholder="例：你们这套架构的业务规模有多大？结合你的项目说说…"></textarea>
-    <div class="prow" style="margin-top:6px">
-      <button class="pbtn primary" id="ppaskgo">试问（用材料）</button>
-      <button class="pbtn" id="ppaskbare">对照：不用材料</button>
+  <div class="prepunit">
+    <div class="prepmhead"><span class="lab">正在准备</span><div class="prempicker" id="ppPicker"><span id="ppPickerLabel">临时（未选排期）</span><span class="car">▾</span></div></div>
+    <div class="prepdd" id="ppDropdown" style="display:none"></div>
+    <div class="ptabs" data-panel="pp">
+      <button class="ptab on" data-t="field">本场</button>
+      <button class="ptab" data-t="mat">材料</button>
+      <button class="ptab" data-t="ask">试问</button>
     </div>
-    <div id="ppaskstat" style="color:var(--dim);font-size:12px;margin-top:6px"></div>
-    <div id="ppaskout"></div>
-    <div id="ppaskbareout"></div>
-  </div>
-  <div class="sect">
-    <div class="prt">会议主题 / 目标</div>
-    <textarea id="pptopic" rows="3" placeholder="例：今天要把 A 方案那版签下来；不能被压到四周交付"></textarea>
-  </div>
-  <div class="sect">
-    <div class="prt">本场目标（我想要什么 · 决定建议方向）</div>
-    <textarea id="ppgoal" rows="2" placeholder="例：守住价格但别撕破脸 / 搞清他到底知道多少 / 让对方接受方案 / 建立信任"></textarea>
-  </div>
-  <div class="sect">
-    <div class="prt">我的角色 / 边界（可选 · 不填卡按话题自动判）</div>
-    <div style="font-size:11px;color:var(--dim);margin-bottom:6px;line-height:1.6">可不填——卡按<b>每个话题</b>自动判立场（谁的事/谁问谁/目标），不同议题可不同。填了作默认提示。</div>
-    <input id="pprole" placeholder="角色（可选）：对齐方 / 防守方 / 谈判方…" style="width:100%;margin-bottom:6px">
-    <textarea id="ppboundary" rows="2" placeholder="边界：如「对方负责的项目，我只对齐不评价」"></textarea>
-  </div>
-  <div class="sect">
-    <div class="prt">背景材料（粘贴 或 上传 .md/.txt/.csv/.json）</div>
-    <textarea id="ppnotes" rows="4" placeholder="粘贴简历 / 报价 / 合同条款 / 项目背景…"></textarea>
-    <div class="prow">
-      <input type="file" id="ppfile" multiple accept=".md,.txt,.csv,.json,.yaml,.yml" style="font-size:12px">
-      <button class="pbtn" id="ppadd">加为材料</button>
+    <div class="prepbody">
+      <div class="tabpane on" data-t="field">
+        <div class="sect" style="margin-top:2px">
+          <div class="prt">会议主题</div>
+          <textarea id="pptopic" rows="3" placeholder="例：今天要把 A 方案那版签下来；不能被压到四周交付"></textarea>
+        </div>
+        <div class="sect">
+          <div class="prt">本场目标（我想要什么 · 决定建议方向）</div>
+          <textarea id="ppgoal" rows="2" placeholder="例：守住价格但别撕破脸 / 搞清他到底知道多少 / 让对方接受方案 / 建立信任"></textarea>
+        </div>
+        <div class="sect">
+          <div class="prt">我的角色 / 边界（可选 · 不填卡按话题自动判）</div>
+          <div style="font-size:11px;color:var(--dim);margin-bottom:6px;line-height:1.6">可不填——卡按<b>每个话题</b>自动判立场（谁的事/谁问谁/目标），不同议题可不同。填了作默认提示。</div>
+          <input id="pprole" placeholder="角色（可选）：对齐方 / 防守方 / 谈判方…" style="width:100%;margin-bottom:6px">
+          <textarea id="ppboundary" rows="2" placeholder="边界：如「对方负责的项目，我只对齐不评价」"></textarea>
+        </div>
+        <div class="row2" style="margin-top:12px"><button class="pbtn primary" id="ppsave">保存</button></div>
+        <div class="ok" id="ppok"></div>
+      </div>
+      <div class="tabpane" data-t="mat">
+        <div class="sect" style="margin-top:2px">
+          <div class="prt">背景材料（粘贴 或 上传 .md/.txt/.csv/.json）</div>
+          <textarea id="ppnotes" rows="4" placeholder="粘贴简历 / 报价 / 合同条款 / 项目背景…"></textarea>
+          <div class="prow">
+            <input type="file" id="ppfile" multiple accept=".md,.txt,.csv,.json,.yaml,.yml" style="font-size:12px">
+            <button class="pbtn" id="ppadd">加为材料</button>
+          </div>
+          <div id="ppdocs" class="plist"></div>
+        </div>
+        <div class="sect">
+          <div class="prt">Obsidian 知识库（可选 · 本机索引 · 不联网）</div>
+          <div id="ppvlist" class="chips"></div>
+          <div class="prow">
+            <input id="ppvault" placeholder="/path/to/your/ObsidianVault">
+            <button class="pbtn" id="ppvindex">索引</button>
+          </div>
+          <div id="ppvstat" style="color:var(--dim);font-size:12px;margin-top:6px"></div>
+        </div>
+        <div class="sect">
+          <div class="prt">术语 / 热词</div>
+          <div style="color:var(--dim);font-size:12px;line-height:1.6">术语表统一管理（ASR 纠错 + 注入答案模型），不在这里重复维护。
+            <button class="pbtn" id="ppTermsLink" style="margin-top:6px">🔤 打开术语表</button></div>
+        </div>
+      </div>
+      <div class="tabpane" data-t="ask">
+        <div class="sect" style="margin-top:2px">
+          <div class="prt">试问 · 验证材料效果</div>
+          <div style="color:var(--dim);font-size:12px;line-height:1.6;margin-bottom:6px">输入对方可能问的问题，走与会议<b>相同</b>的检索+出卡链路：看命中了哪些材料片段、答案引了哪些来源。不进会议、不出现在轮播。Enter 试问，Shift+Enter 换行。</div>
+          <textarea id="ppask" rows="2" placeholder="例：你们这套架构的业务规模有多大？结合你的项目说说…"></textarea>
+          <div class="prow" style="margin-top:6px">
+            <button class="pbtn primary" id="ppaskgo">试问（用材料）</button>
+            <button class="pbtn" id="ppaskbare">对照：不用材料</button>
+          </div>
+          <div id="ppaskstat" style="color:var(--dim);font-size:12px;margin-top:6px"></div>
+          <div id="ppaskout"></div>
+          <div id="ppaskbareout"></div>
+        </div>
+      </div>
     </div>
-    <div id="ppdocs" class="plist"></div>
   </div>
-  <div class="sect">
-    <div class="prt">Obsidian 知识库（可选 · 本机索引 · 不联网）</div>
-    <div id="ppvlist" class="chips"></div>
-    <div class="prow">
-      <input id="ppvault" placeholder="/path/to/your/ObsidianVault">
-      <button class="pbtn" id="ppvindex">索引</button>
-    </div>
-    <div id="ppvstat" style="color:var(--dim);font-size:12px;margin-top:6px"></div>
-  </div>
-  <div class="sect">
-    <div class="prt">术语 / 热词</div>
-    <div style="color:var(--dim);font-size:12px;line-height:1.6">术语表统一管理（ASR 纠错 + 注入答案模型），不在这里重复维护。
-      <button class="pbtn" id="ppTermsLink" style="margin-top:6px">🔤 打开术语表</button></div>
-  </div>
-  <div class="ok" id="ppok"></div>
 </div>
 
 <!-- 沟通排期 -->
@@ -471,7 +516,6 @@
 <div class="panel" id="tf">
   <h3>术语表（热词）</h3>
   <div class="sub">ASR 把术语切碎时自动改回（如 "c ms" → CMS、"batti" → batch），同时注入答案模型，让它先还原术语再作答。<br>写法：直接写术语（<b>CMS</b>）；或写「误写=正确写法」（<b>dnq=G1</b>）。</div>
-  <div class="row2"><button class="pbtn" id="termclose">关闭</button></div>
   <div class="prow">
     <input id="terminput" placeholder="术语，如 CMS / dnq=G1 / G1|JVM 垃圾回收器（|后为领域注）">
     <button class="pbtn primary" id="termadd">加入</button>
@@ -483,9 +527,8 @@
 <!-- 状态：设置总览 + 声音自检 -->
 <div class="panel" id="setup">
   <h3>状态</h3>
-  <div class="sub">一眼看清哪些配好了。<span style="color:#16a34a">✓ 就绪</span> · <span style="color:#94a3b8">○ 可选未配</span> · <span style="color:#d97706">⚠ 需处理</span></div>
+  <div class="sub" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span>一眼看清哪些配好了。<span style="color:#16a34a">✓ 就绪</span> · <span style="color:#94a3b8">○ 可选未配</span> · <span style="color:#d97706">⚠ 需处理</span></span><button class="pbtn" id="setuprefresh" style="padding:2px 12px;flex:none">刷新</button></div>
   <div id="setuplist"></div>
-  <div class="row2" style="margin-top:10px"><button class="pbtn" id="setuprefresh">刷新</button><button class="pbtn" id="setupclose">关闭</button></div>
   <div class="sect" style="border-top:1px solid var(--line);padding-top:12px;margin-top:6px">
     <div class="prt">声音自检（两轨各收到什么）</div>
     <div class="sub"><b>系统音频轨 = 对方</b>，<b>麦克风轨 = 你</b>（若外放或环境有声音，会串进麦克风轨）。</div>
@@ -512,34 +555,42 @@
 <!-- 设置 -->
 <div class="panel" id="settings">
   <h3>设置</h3>
-  <div class="sect">
-    <div class="prt">归属模式</div>
-    <div class="setrow">
-      <div class="grow">自动（双轨）<div class="desc">线上人走系统音、同屋人走麦克风聚类，回声自动去重</div></div>
-      <button class="pbtn" id="modeDual">自动</button>
+  <div class="ptabs" data-panel="settings">
+    <button class="ptab on" data-t="general">通用</button>
+    <button class="ptab" data-t="keys">快捷键</button>
+  </div>
+  <div class="tabpane on" data-t="general">
+    <div class="sect" style="margin-top:2px">
+      <div class="prt">归属模式</div>
+      <div class="setrow">
+        <div class="grow">自动（双轨）<div class="desc">线上人走系统音、同屋人走麦克风聚类，回声自动去重</div></div>
+        <button class="pbtn" id="modeDual">自动</button>
+      </div>
+      <div class="setrow">
+        <div class="grow">单麦模式<div class="desc">只有麦克风：声纹剔出「我」，其余聚成对方 A/B/C</div></div>
+        <button class="pbtn" id="modeSingle">单麦</button>
+      </div>
     </div>
-    <div class="setrow">
-      <div class="grow">单麦模式<div class="desc">只有麦克风：声纹剔出「我」，其余聚成对方 A/B/C</div></div>
-      <button class="pbtn" id="modeSingle">单麦</button>
+    <div class="sect">
+      <div class="prt">后端连接</div>
+      <div class="setrow"><div class="grow">Python 核心<div class="desc">prototype/ · webcapture（本机 :8765）</div></div><span class="pill" id="backendPill">127.0.0.1:8765</span></div>
+      <div class="setrow"><div class="grow">数据目录<div class="desc">声纹 / 术语 / 会前准备 / 录音，全部本机</div></div><span class="pill">~/.wintalk</span></div>
+      <div style="font-size:11px;color:var(--dim);margin-top:6px;line-height:1.6">「启动/重启后端」管的是<b>服务进程</b>；顶部「未开始/进行中」是<b>会议状态</b>——后端起来后，点右上「开始会议」才开始录音出卡。</div>
+      <div class="prow" style="margin-top:8px;flex-wrap:wrap"><button class="pbtn" id="beRefresh">刷新连接</button><button class="pbtn" id="beStart">启动后端</button><button class="pbtn" id="beRestart">重启后端</button><span id="beStatus" style="font-size:12px;color:var(--dim);margin-left:6px"></span></div>
+    </div>
+    <div class="hintbox">WinTalk 客户端原型 · 表现层包壳（Tauri）。采集仅 macOS；核心跨平台。回答语言设置 / 屏幕识别见 ROADMAP。</div>
+  </div>
+  <div class="tabpane" data-t="keys">
+    <div class="sect" style="margin-top:2px">
+      <div class="prt">快捷键</div>
+      <div class="setrow"><div class="grow">开始 / 停止会议</div><kbd>空格</kbd></div>
+      <div class="setrow"><div class="grow">上一张 / 下一张答案卡</div><span><kbd>←</kbd> <kbd>→</kbd></span></div>
+      <div class="setrow"><div class="grow">锁定 / 解锁当前卡</div><kbd>L</kbd></div>
+      <div class="setrow"><div class="grow">跟随最新开关</div><kbd>F</kbd></div>
+      <div class="setrow"><div class="grow">收起 / 展开工具栏</div><kbd>⌘⌥H</kbd></div>
+      <div class="setrow"><div class="grow">关闭面板</div><kbd>Esc</kbd></div>
     </div>
   </div>
-  <div class="sect">
-    <div class="prt">快捷键</div>
-    <div class="setrow"><div class="grow">开始 / 停止会议</div><kbd>空格</kbd></div>
-    <div class="setrow"><div class="grow">上一张 / 下一张答案卡</div><span><kbd>←</kbd> <kbd>→</kbd></span></div>
-    <div class="setrow"><div class="grow">锁定 / 解锁当前卡</div><kbd>L</kbd></div>
-    <div class="setrow"><div class="grow">跟随最新开关</div><kbd>F</kbd></div>
-    <div class="setrow"><div class="grow">收起 / 展开工具栏</div><kbd>⌘⌥H</kbd></div>
-    <div class="setrow"><div class="grow">关闭面板</div><kbd>Esc</kbd></div>
-  </div>
-  <div class="sect">
-    <div class="prt">后端连接</div>
-    <div class="setrow"><div class="grow">Python 核心<div class="desc">prototype/ · python -m wintalk.cli --source capture</div></div><span class="pill" id="backendPill">127.0.0.1:8765</span></div>
-    <div class="setrow"><div class="grow">数据目录<div class="desc">声纹 / 术语 / 会前准备 / 录音，全部本机</div></div><span class="pill">~/.wintalk</span></div>
-    <div style="font-size:11px;color:var(--dim);margin-top:6px;line-height:1.6">「启动/重启后端」管的是<b>服务进程</b>；顶部「已停止/进行中」是<b>会议状态</b>——后端起来后，点右上「开始会议」才开始录音出卡。</div>
-    <div class="prow" style="margin-top:8px;flex-wrap:wrap"><button class="pbtn" id="beRefresh">刷新连接</button><button class="pbtn" id="beStart">启动后端</button><button class="pbtn" id="beRestart">重启后端</button><span id="beStatus" style="font-size:12px;color:var(--dim);margin-left:6px"></span></div>
-  </div>
-  <div class="hintbox">WinTalk 客户端原型 · 表现层包壳（Tauri）。采集仅 macOS；核心跨平台。回答语言设置 / 屏幕识别见 ROADMAP。</div>
 </div>
 
 <!-- 重新回答 -->
@@ -565,7 +616,7 @@
 
 <!-- 会话结束 -->
 <div id="drawer">
-  <button class="pbtn" id="drawerclose">关闭</button>
+  <button class="panel-close" id="drawerclose" title="关闭（Esc）">✕</button>
   <div id="drawerbody"></div>
 </div>
 
@@ -899,6 +950,7 @@ function wireExpanded(c){
 function renderStack(flash){
   const stack=$('cardStack');
   if(!cards.length){stack.innerHTML=emptyCardHtml();renderChrome();return;}
+  const _pe=$('cardBox'), _ps=_pe?_pe.scrollTop:0, _pid=_pe?((cards[+_pe.getAttribute('data-i')]||{}).id):null;
   let h='';
   for(let i=cards.length-1;i>=0;i--){
     const c=cards[i];
@@ -912,6 +964,7 @@ function renderStack(flash){
   stack.innerHTML=h;
   const c=cur();if(c)wireExpanded(c);
   stack.querySelectorAll('.ccard.collapsed').forEach(el=>{el.onclick=()=>goTo(+el.getAttribute('data-i'));});
+  {const ne=$('cardBox');if(ne&&_ps>0){const nc=cards[+ne.getAttribute('data-i')];if(nc&&nc.id===_pid)ne.scrollTop=_ps;}}
   renderChrome();
   if(flash){const exp=$('cardBox');if(exp){exp.classList.add('flash');setTimeout(()=>exp.classList.remove('flash'),900);}}
 }
@@ -936,6 +989,7 @@ function updateCard(ev){
   if(idx<0){addCard(ev);return;}
   if(locked.has(ev.id))return;   // 锁定卡不被合并改写
   ev._mine=cards[idx]._mine;     // 合并改写不丢「你实际说」
+  ev._selMove=cards[idx]._selMove;  // 合并改写不丢已选应对策略
   cards[idx]=ev;
   if(idx===currentIndex)renderCarousel(true);
 }
@@ -981,10 +1035,13 @@ $('nav-pp').onclick=()=>{togglePanel('pp');if(openPanelId==='pp'){loadPrep();loa
 $('nav-tf').onclick=()=>{togglePanel('tf');if(openPanelId==='tf')loadTerms();};
 $('nav-setup').onclick=()=>{togglePanel('setup');if(openPanelId==='setup'){loadSetup();loadPeople();}};
 $('nav-settings').onclick=()=>{togglePanel('settings');if(openPanelId==='settings')loadSettings();};
-$('vpclose').onclick=closePanels;$('ppclose').onclick=closePanels;$('termclose').onclick=closePanels;
-$('setupclose').onclick=closePanels;(()=>{const e=$('settingsclose');if(e)e.onclick=closePanels;})();
+['vpclose','ppclose','termclose','setupclose','settingsclose'].forEach(id=>{const e=$(id);if(e)e.onclick=closePanels;});
 // 面板顶部 ✕（统一关闭位置）
 PANELS.forEach(id=>{const p=$(id);if(p&&!p.querySelector('.panel-close')){const b=document.createElement('button');b.className='panel-close';b.textContent='✕';b.title='关闭（Esc）';b.onclick=closePanels;p.insertBefore(b,p.firstChild);}});
+function initTabs(){document.querySelectorAll('.ptabs').forEach(bar=>{const panel=bar.closest('.panel');bar.querySelectorAll('.ptab').forEach(tab=>{tab.onclick=()=>{const t=tab.getAttribute('data-t');bar.querySelectorAll('.ptab').forEach(x=>x.classList.toggle('on',x===tab));panel.querySelectorAll('.tabpane').forEach(p=>p.classList.toggle('on',p.getAttribute('data-t')===t));};});});}
+initTabs();
+{const pk=$('ppPicker');if(pk)pk.onclick=()=>{const dd=$('ppDropdown');const open=dd.style.display==='none';dd.style.display=open?'block':'none';pk.classList.toggle('open',open);const car=pk.querySelector('.car');if(car)car.textContent=open?'▴':'▾';};}
+document.addEventListener('click',e=>{const dd=$('ppDropdown'),pk=$('ppPicker');if(dd&&dd.style.display!=='none'&&pk&&!dd.contains(e.target)&&!pk.contains(e.target))closePpDropdown();});
 // 后端控制（经客户端代理 /__client/backend；web 直连时不可用）
 async function checkBackend(){
   const pill=$('backendPill');if(!pill)return null;
@@ -1111,15 +1168,37 @@ async function ppSyncComm(){
     c.goal=d.goal||'';c.role=d.role||'';c.boundary=d.boundary||'';c.title=d.topic||c.title;
     await post2('/comms/save',{comm:c});}catch(e){}
 }
+function commLabel(cur, comms){
+  const arr=comms.filter(c=>(c.thread_id||c.id)===(cur.thread_id||cur.id)).sort((a,b)=>(a.created||0)-(b.created||0));
+  const root=arr.find(c=>!c.parent_id)||arr[0];
+  const subj=((root.title||'(无标题)').replace(/·下一场/g,''))||'(无标题)';
+  if(arr.length<=1)return subj;
+  const i=arr.findIndex(c=>c.id===cur.id);
+  return subj+' · 第'+(i+1)+'场';
+}
+function closePpDropdown(){const dd=$('ppDropdown'),pk=$('ppPicker');if(dd)dd.style.display='none';if(pk){pk.classList.remove('open');const car=pk.querySelector('.car');if(car)car.textContent='▾';}}
 async function renderActiveComm(d){
-  const box=$('ppActiveComm');if(!box)return;
+  const lab=$('ppPickerLabel'), dd=$('ppDropdown'); if(!lab||!dd)return;
   let comms=[];try{comms=(await (await fetch('/comms')).json()).comms||[];}catch(e){}
   const cur=comms.find(c=>c.id===d.comm_id);
-  let h=cur?('当前准备：<b>'+esc(cur.title||'(无标题)')+'</b>　<span style="color:var(--dim)">开会用这条</span>'):'当前准备：<b>临时（未选排期）</b>';
-  if(comms.length){h+='<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="color:var(--dim)">切换到：</span>'+comms.map(c=>'<button class="pbtn" data-cmsel="'+c.id+'" style="padding:1px 9px'+(c.id===d.comm_id?';border-color:var(--accent);color:var(--accent)':'')+'">'+esc(c.title||'(无标题)')+'</button>').join('')+'</div>';}
-  else h+='<div style="margin-top:4px;color:var(--dim)">去「排期」建沟通，可多场各自准备。</div>';
-  box.innerHTML=h;
-  box.querySelectorAll('[data-cmsel]').forEach(b=>{b.onclick=async()=>{await post2('/comms/select',{id:b.getAttribute('data-cmsel')});toast('已切换准备');loadPrep();};});
+  lab.textContent = cur ? commLabel(cur, comms) : '临时（未选排期）';
+  if(!comms.length){ dd.innerHTML='<div class="ddempty">去「排期」建沟通，可多场各自准备。</div>'; return; }
+  const th={};comms.forEach(c=>{const t=c.thread_id||c.id;(th[t]=th[t]||[]).push(c);});
+  let h='';
+  Object.keys(th).forEach(t=>{
+    const arr=th[t].slice().sort((a,b)=>(a.created||0)-(b.created||0));
+    const root=arr.find(c=>!c.parent_id)||arr[0];
+    const subj=((root.title||'(无标题)').replace(/·下一场/g,''))||'(无标题)';
+    h+='<div class="ddgrp">'+esc(subj)+'</div>';
+    arr.forEach((c,i)=>{
+      const name=arr.length>1?('第'+(i+1)+'场'):subj;
+      const on=c.id===d.comm_id;
+      const st=c.status==='done'?'✓已完成':(on?'待开 · 当前':'待开');
+      h+='<div class="ddopt'+(on?' on':'')+'" data-cmsel="'+c.id+'"><span>'+esc(name)+'</span><span class="ddst">'+esc(st)+'</span></div>';
+    });
+  });
+  dd.innerHTML=h;
+  dd.querySelectorAll('[data-cmsel]').forEach(o=>{o.onclick=async()=>{await post2('/comms/select',{id:o.getAttribute('data-cmsel')});closePpDropdown();loadPrep();};});
 }
 async function loadPrep(){
   try{
@@ -1168,22 +1247,67 @@ async function loadVaults(){
 }
 $('nav-comm').onclick=()=>{togglePanel('comm');if(openPanelId==='comm')loadComms();};
 let cmEditId=null;
+let cmExpanded={};
 async function loadComms(){
   try{
     const d=await (await fetch('/comms')).json();const box=$('cmList');box.innerHTML='';
-    (d.comms||[]).forEach(c=>{
-      const div=document.createElement('div');div.className='pitem';
+    const comms=d.comms||[];
+    if(!comms.length){box.innerHTML='<div style="color:var(--dim);font-size:12px">（暂无排期，先新建）</div>';return;}
+    const mk=(t,fn)=>{const b=document.createElement('button');b.className='pbtn';b.style.padding='1px 8px';b.textContent=t;b.onclick=fn;return b;};
+    const ST={planned:'待开',running:'进行中',done:'✓已完成'};
+    const edit=(c)=>{cmEditId=c.id;$('cmTitle').value=c.title||'';$('cmTime').value=c.scheduled_at||'';$('cmGoal').value=c.goal||'';$('cmRole').value=c.role||'';$('cmBoundary').value=c.boundary||'';cmMode();};
+    const sel=async(c,label)=>{await post2('/comms/select',{id:c.id});toast('已选用：'+label);loadComms();loadPrep();};
+    // 按线程分组：一条主线（一件事/一个对象），下挂各场
+    const threads={};
+    comms.forEach(c=>{const t=c.thread_id||c.id;(threads[t]=threads[t]||[]).push(c);});
+    const groups=Object.keys(threads).map(t=>({thread:t,rows:threads[t].slice().sort((x,y)=>(x.created||0)-(y.created||0))}))
+      .sort((g,h)=>(g.rows[0].created||0)-(h.rows[0].created||0));
+    groups.forEach(g=>{
+      const arr=g.rows;
+      const root=arr.find(c=>!c.parent_id)||arr[0];
+      const subject=((root.title||'(无标题)').replace(/·下一场/g,''))||'(无标题)';
+      const pending=arr.filter(c=>c.status!=='done');
+      const primary=arr.find(c=>c.id===d.active)||pending[0]||arr[arr.length-1];  // 选已选中的；否则下一场要开的=最早未完成场（各线程一致）
+      const isCur=primary.id===d.active;
+      const head=document.createElement('div');head.className='pitem'+(isCur?' active':'');
+      if(!pending.length)head.style.opacity='0.6';
       const sp=document.createElement('span');sp.className='grow';
-      sp.innerHTML='<b>'+esc(c.title||'(无标题)')+'</b>'+(c.id===d.active?' ·当前':'')+'<div style="font-size:11px;color:var(--dim)">'+esc(c.scheduled_at||'')+' · '+esc(c.goal||'')+' · '+esc(c.role||'')+'</div>';
-      const mk=(t,fn)=>{const b=document.createElement('button');b.className='pbtn';b.style.padding='1px 8px';b.textContent=t;b.onclick=fn;return b;};
-      div.appendChild(sp);
-      div.appendChild(mk('选用',async()=>{await post2('/comms/select',{id:c.id});toast('已选用：'+(c.title||''));loadComms();loadPrep();}));
-      div.appendChild(mk('下一场',async()=>{const r=await post2('/comms/next',{parent_id:c.id});if(r.ok){toast('已建下一场（继承上下文）');loadComms();}}));
-      div.appendChild(mk('编辑',()=>{cmEditId=c.id;$('cmTitle').value=c.title||'';$('cmTime').value=c.scheduled_at||'';$('cmGoal').value=c.goal||'';$('cmRole').value=c.role||'';$('cmBoundary').value=c.boundary||'';cmMode();}));
-      div.appendChild(mk('删',async()=>{await post2('/comms/delete',{id:c.id});loadComms();}));
-      box.appendChild(div);
+      sp.innerHTML='<b>'+esc(subject)+'</b>'+(primary.id===d.active?' ·当前':'')+
+        '<div style="font-size:11px;color:var(--dim)">'+esc(ST[primary.status]||primary.status)+' · '+esc(primary.scheduled_at||'未定时间')+
+        (primary.goal?' · '+esc(primary.goal):'')+(arr.length>1?' · 共'+arr.length+'场':'')+'</div>';
+      head.appendChild(sp);
+      const selBtn=mk(isCur?'✓ 已选用':'选用',()=>sel(primary,subject));
+      if(isCur)selBtn.classList.add('primary');
+      head.appendChild(selBtn);
+      head.appendChild(mk('下一场',async()=>{const r=await post2('/comms/next',{parent_id:primary.id});if(r.ok){toast(r.existed?'已有待开的下一场（未重复新建）':'已建下一场（继承上下文）');loadComms();}}));
+      head.appendChild(mk('编辑',()=>edit(primary)));
+      if(arr.length>1)head.appendChild(mk(cmExpanded[g.thread]?'收起':'展开('+arr.length+')',()=>{cmExpanded[g.thread]=!cmExpanded[g.thread];loadComms();}));
+      const pend=arr.filter(c=>c.status!=='done');
+      if(pend.length){
+        const del=mk('删',null);let armed=false,timer=null;del.title='只删待开的场，已完成历史保留';
+        del.onclick=async()=>{
+          if(!armed){armed=true;del.textContent='确认删?';del.style.color='#c0392b';timer=setTimeout(()=>{armed=false;del.textContent='删';del.style.color='';},3000);return;}
+          clearTimeout(timer);for(const c of pend){await post2('/comms/delete',{id:c.id});}loadComms();
+        };
+        head.appendChild(del);
+      }
+      box.appendChild(head);
+      if(arr.length>1&&cmExpanded[g.thread]){
+        arr.forEach((c,i)=>{
+          const rCur=c.id===d.active;
+          const row=document.createElement('div');row.className='pitem'+(rCur?' active':'');row.style.marginLeft='16px';
+          if(c.status==='done')row.style.opacity='0.6';
+          const rsp=document.createElement('span');rsp.className='grow';
+          rsp.innerHTML='<b>第'+(i+1)+'场</b>'+(c.id===d.active?' ·当前':'')+
+            ' <span style="font-size:11px;color:var(--dim)">'+esc(ST[c.status]||c.status)+' · '+esc(c.scheduled_at||'未定时间')+(c.goal?' · '+esc(c.goal):'')+'</span>';
+          row.appendChild(rsp);
+          const rSel=mk(rCur?'✓ 已选用':'选用',()=>sel(c,'第'+(i+1)+'场'));if(rCur)rSel.classList.add('primary');row.appendChild(rSel);
+          row.appendChild(mk('编辑',()=>edit(c)));
+          {const sd=mk('删',null);let a2=false,t2=null;sd.onclick=async()=>{if(!a2){a2=true;sd.textContent='确认删?';sd.style.color='#c0392b';t2=setTimeout(()=>{a2=false;sd.textContent='删';sd.style.color='';},3000);return;}clearTimeout(t2);await post2('/comms/delete',{id:c.id});loadComms();};row.appendChild(sd);}
+          box.appendChild(row);
+        });
+      }
     });
-    if(!(d.comms||[]).length)box.innerHTML='<div style="color:var(--dim);font-size:12px">（暂无排期，先新建）</div>';
   }catch(e){}
 }
 function cmClearForm(){['cmTitle','cmTime','cmGoal','cmRole','cmBoundary'].forEach(i=>$(i).value='');}
@@ -1285,6 +1409,7 @@ $('termadd').onclick=()=>press($('termadd'),async()=>{
   $('terminput').value='';await loadTerms();
   return{msg:'已加入 '+v};
 });
+$('terminput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('termadd').click();}});
 
 // ---- 状态：设置总览 + 自检 ----
 // ---------- 试问：验证准备材料效果 ----------
@@ -1426,7 +1551,8 @@ document.addEventListener('mouseup',()=>{
     const t=sel?String(sel).trim():'';
     const sb=$('selbtn');
     if(!t){sb.style.display='none';return;}
-    if(!left.contains(sel.anchorNode)&&!cardBox.contains(sel.anchorNode)){sb.style.display='none';return;}
+    const cb=document.getElementById('cardBox');
+    if(!left.contains(sel.anchorNode)&&!(cb&&cb.contains(sel.anchorNode))){sb.style.display='none';return;}
     selText=t;
     let rect=null;
     try{rect=sel.getRangeAt(0).getBoundingClientRect();}catch(e){}
@@ -1529,7 +1655,17 @@ function handle(ev){
       body.innerHTML=h;
       break;
     }
-    case 'enrolling':$('vpok').textContent='正在录你的声音，请正常说话…';toast('🎙 正在录音，请朗读选中的句子');break;
+    case 'enrolling':
+      $('vpok').innerHTML='正在录你的声音，请正常说话… <a href="#" id="enrollcancel" style="color:var(--accent);margin-left:6px">取消</a>';
+      {const ec=$('enrollcancel');if(ec)ec.onclick=async(e)=>{e.preventDefault();await post2('/enroll/cancel',{});};}
+      {const rs=$('vpReadSec');if(rs)rs.style.display='block';}
+      toast('🎙 正在录音，请朗读选中的句子');break;
+    case 'enroll_cancelled':
+      $('vpok').textContent = ev.reason==='no_audio'
+        ? '没检测到麦克风声音，已取消。请先「开始会议」或连上采集端（要有麦克风声音）再录声纹。'
+        : (ev.reason==='timeout' ? '录音超时已取消，请重试。' : '');
+      {const rs=$('vpReadSec');if(rs)rs.style.display='none';}
+      break;
     case 'enrolled':{
       const pn=ev.profile?ev.profile.name:'';
       const v=(ev.quality||{}).verdict||'';
@@ -1537,6 +1673,7 @@ function handle(ev){
       if(v==='good')msg+=' 录音一致性良好，可以用。';
       else if(v==='warn')msg+=' ⚠️ 录音里混进了别的声音，建议安静环境重录。';
       $('vpok').textContent=msg;toast(msg,v==='warn'?'bad':'ok');loadVPs();
+      {const rs=$('vpReadSec');if(rs)rs.style.display='none';}
       break;
     }
     case 'profile':loadVPs();break;
@@ -1603,6 +1740,7 @@ function handle(ev){
     case 'minimal':break; // 旧 web UI 的右栏折叠，客户端布局不适用
     case 'stopped':
       setStatusUI('stopped');
+      {const v=$('vpok');if(v&&/正在录你的声音/.test(v.textContent))v.textContent='';}
       openDrawer(ev.stats,ev.summary,ev.recording);
       break;
     case 'clicked':break;
@@ -1614,7 +1752,7 @@ document.addEventListener('keydown',e=>{
   const t=e.target;
   const typing=t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable);
   if((e.metaKey||e.ctrlKey)&&e.altKey&&(e.key==='h'||e.key==='H')){e.preventDefault();toggleSide();return;}
-  if(e.key==='Escape'){closePanels();$('fixpop').style.display='none';
+  if(e.key==='Escape'){closePanels();$('drawer').style.display='none';$('fixpop').style.display='none';
     const cm=$('clustermenu');if(cm)cm.remove();$('selbtn').style.display='none';return;}
   if(typing)return;
   if(e.code==='Space'&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
@@ -1640,7 +1778,7 @@ let es=null;
 function connectSSE(){
   if(es){try{es.close();}catch(e){}}
   es=new EventSource('/events');
-  es.onopen=()=>{backendOnline=true;setStatusUI(lastState);if(!cards.length)renderCarousel();if(typeof checkBackend==='function')checkBackend();};
+  es.onopen=()=>{backendOnline=true;setStatusUI(lastState);{const v=$('vpok');if(v&&/正在录你的声音/.test(v.textContent))v.textContent='';}if(!cards.length)renderCarousel();if(typeof checkBackend==='function')checkBackend();};
   es.onmessage=e=>handle(JSON.parse(e.data));
   es.onerror=()=>{backendOnline=false;statusEl.className='live offline';statusText.textContent='重连中…';if(!cards.length)renderCarousel();};
 }
