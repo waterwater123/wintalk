@@ -1376,11 +1376,12 @@ async function loadComms(){
       head.appendChild(mk('编辑',()=>edit(primary)));
       if(arr.length>1)head.appendChild(mk(cmExpanded[g.thread]?'收起':'展开('+arr.length+')',()=>{cmExpanded[g.thread]=!cmExpanded[g.thread];loadComms();}));
       const pend=arr.filter(c=>c.status!=='done');
-      if(pend.length){
-        const del=mk('删',null);let armed=false,timer=null;del.title='只删待开的场，已完成历史保留';
+      const delTargets=pend.length?pend:arr;   // 有待开→只清待开(保历史)；全完成→删整条历史(两步确认)
+      {
+        const del=mk('删',null);let armed=false,timer=null;del.title=pend.length?'只删待开的场，已完成历史保留':'删除该线程（已完成历史）';
         del.onclick=async()=>{
           if(!armed){armed=true;del.textContent='确认删?';del.style.color='#c0392b';timer=setTimeout(()=>{armed=false;del.textContent='删';del.style.color='';},3000);return;}
-          clearTimeout(timer);for(const c of pend){await post2('/comms/delete',{id:c.id});}loadComms();
+          clearTimeout(timer);for(const c of delTargets){await post2('/comms/delete',{id:c.id});}loadComms();
         };
         head.appendChild(del);
       }
