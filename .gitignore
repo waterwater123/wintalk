@@ -32,3 +32,12 @@ prototype/swift/capture
 
 # 本地复盘（含真实会议内容，不入库）
 docs/review-local/
+
+# 内部交接/评审/调研/设计稿（不入库，防 git add -A 误提交）
+docs/handoff-*.md
+docs/ui-review-*.md
+docs/需求-局域网网页采集端-*.md
+docs/research/
+docs/assets/ui-review/
+docs/assets/*.miora
+/AI面试辅助产品官网调研横评-*.md

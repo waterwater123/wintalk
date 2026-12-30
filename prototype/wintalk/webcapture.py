@@ -88,7 +88,7 @@ def ensure_cert(store_dir, ip):
 
 def main():
     ap = argparse.ArgumentParser(prog="python -m wintalk.webcapture")
-    ap.add_argument("--port", type=int, default=8443, help="HTTPS 采集端口（会议机）")
+    ap.add_argument("--port", type=int, default=9443, help="HTTPS 采集端口（会议机）")
     ap.add_argument("--http-port", type=int, default=8765, help="HTTP 端口（Mac Tauri 客户端代理到此）")
     ap.add_argument("--models", default="./models")
     ap.add_argument("--keys", default="keys.env")

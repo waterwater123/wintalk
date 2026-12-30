@@ -112,6 +112,19 @@ Replay a local audio file (does not occupy the microphone, convenient for debugg
 python -m wintalk.cli --source replay --file /path/to/your.wav --speed 10
 ```
 
+### Web capture (zero-install on the meeting machine)
+
+If the meeting machine can't install software or you lack admin rights, let it capture via the **browser** and use the Mac as the assistant:
+
+```bash
+cd prototype && .venv/bin/python -m wintalk.webcapture --port 9443 --http-port 8765
+```
+
+- The Mac side (client or browser) connects to `127.0.0.1:8765`. On the **meeting machine's browser**, open `https://<Mac LAN IP>:9443/capture` (self-signed cert: click "Advanced → proceed" the first time).
+- **Pairing code**: the terminal prints a 6-digit code at startup. The capture page first shows a pairing screen — enter the code (or open `…/capture?code=<code>` directly). Only a paired device can capture; other LAN devices cannot read your meeting. The full assistant API stays bound to `127.0.0.1` only.
+- **Windows meeting machine**: pick "Entire screen" and check "Share system audio" to get the counterpart's voice; the mic track is you. Both tracks stream to the Mac over the LAN.
+- Same LAN required; allow 9443 / 8765 through the Mac firewall.
+
 ## How it works
 
 ```
