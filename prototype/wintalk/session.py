@@ -1322,13 +1322,17 @@ class Session:
         merge_id = None     # 出卡时更新哪张已有卡（同一人连续片段合成一张）
         # 声纹向量在锁外算（CPU 上 40–70ms），别把出卡卡住
         mic_emb = self._embed_mic(samples) if (
-            track == "mic" and self.vp is not None and samples is not None) else None
+            track == "mic" and self.vp is not None and samples is not None
+            and not getattr(self, "force_mic_me", False)) else None
         with self.lock:
             if uid is None:
                 self.utt_id += 1
                 uid = self.utt_id
             # 归属判定要在拿到 uid 之后做（归属器要记住每句属于哪个簇）
-            if track == "mic" and self.vp is not None and samples is not None:
+            if track == "mic" and getattr(self, "force_mic_me", False):
+                # 网页双轨采集：麦克风就是「我」本人（按源分离，AEC 已开），不靠声纹（换通道会失配）
+                conf, owner, cid, sim = "me", "我", None, None
+            elif track == "mic" and self.vp is not None and samples is not None:
                 cid, conf, sim, owner = self._attribute_mic(samples, uid, emb=mic_emb)
                 if cid is not None:
                     self.utt_cid[uid] = cid

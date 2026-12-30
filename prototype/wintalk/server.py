@@ -36,6 +36,15 @@ def make_handler(hub: Hub, session, stop_flag):
                 self._json({"ok": False, "error": str(e)}, 500)
 
         def _get(self):
+            if self.path == "/capture":
+                from .capture_page import CAPTURE_HTML
+                b = CAPTURE_HTML.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(b)))
+                self.end_headers()
+                self.wfile.write(b)
+                return
             if self.path in ("/", "/index.html"):
                 body = UI_PATH.read_bytes()
                 self.send_response(200)
@@ -117,6 +126,9 @@ def make_handler(hub: Hub, session, stop_flag):
             if self.path == "/metrics":
                 self._json(session.metrics.session_stats())
                 return
+            if self.path == "/transcript":
+                self._json({"utterances": session.history})
+                return
             if self.path == "/cards":
                 self._json({"cards": session.metrics.cards if session.metrics else []})
                 return
@@ -134,6 +146,17 @@ def make_handler(hub: Hub, session, stop_flag):
 
         def _post(self):
             n = int(self.headers.get("Content-Length") or 0)
+            if self.path.split("?")[0] == "/ingest":
+                raw = self.rfile.read(n) if n else b""
+                from urllib.parse import urlparse, parse_qs
+                track = (parse_qs(urlparse(self.path).query).get("track") or ["sys"])[0]
+                wt = getattr(session, "web_track_mic" if track == "mic" else "web_track_sys", None)
+                if wt is not None and raw:
+                    import numpy as _np
+                    x = _np.frombuffer(raw, dtype="<i2").astype(_np.float32) / 32768.0
+                    wt.feed(x)
+                self._json({"ok": True})
+                return
             body = {}
             if n:
                 try:
