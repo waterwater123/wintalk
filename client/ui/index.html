@@ -416,8 +416,9 @@
     <textarea id="ppgoal" rows="2" placeholder="例：守住价格但别撕破脸 / 搞清他到底知道多少 / 让对方接受方案 / 建立信任"></textarea>
   </div>
   <div class="sect">
-    <div class="prt">我的角色 / 边界（决定该不该接、用什么方向）</div>
-    <input id="pprole" placeholder="角色：对齐方 / 防守方 / 谈判方…" style="width:100%;margin-bottom:6px">
+    <div class="prt">我的角色 / 边界（可选 · 不填卡按话题自动判）</div>
+    <div style="font-size:11px;color:var(--dim);margin-bottom:6px;line-height:1.6">可不填——卡按<b>每个话题</b>自动判立场（谁的事/谁问谁/目标），不同议题可不同。填了作默认提示。</div>
+    <input id="pprole" placeholder="角色（可选）：对齐方 / 防守方 / 谈判方…" style="width:100%;margin-bottom:6px">
     <textarea id="ppboundary" rows="2" placeholder="边界：如「对方负责的项目，我只对齐不评价」"></textarea>
   </div>
   <div class="sect">
@@ -455,8 +456,8 @@
     <input id="cmTitle" placeholder="标题：如 技术债范围对齐" style="width:100%;margin-bottom:6px">
     <input id="cmTime" placeholder="时间：2026-12-30 15:00" style="width:100%;margin-bottom:6px">
     <input id="cmGoal" placeholder="本场目标：问清范围与P1优先级" style="width:100%;margin-bottom:6px">
-    <input id="cmRole" placeholder="我的角色：对齐方 / 防守方 / 谈判方" style="width:100%;margin-bottom:6px">
-    <textarea id="cmBoundary" rows="2" placeholder="边界：对方负责的项目，只对齐不评价"></textarea>
+    <input id="cmRole" placeholder="我的角色（可选，不填卡按话题自动判）" style="width:100%;margin-bottom:6px">
+    <textarea id="cmBoundary" rows="2" placeholder="边界（可选）：如「对方负责的事，不评价不干涉」"></textarea>
     <div class="prow" style="margin-top:6px"><button class="pbtn primary" id="cmSave">保存沟通</button><button class="pbtn" id="cmNew">清空新建</button></div>
   </div>
   <div class="sect">
