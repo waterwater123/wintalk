@@ -128,6 +128,7 @@ def main():
 
     # 会前准备：主题 / 背景材料 / Obsidian vault
     prep = Prep(store_dir=store_dir, terms=terms)
+    prep.models_dir = str(args.models)   # 启用本地向量召回（缺模型自动退回关键词）
 
     session = Session(hub, api_key, out_dir, enable_llm=not args.no_llm, voiceprint=vp,
                     gate_mode=args.gate)

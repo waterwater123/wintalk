@@ -43,6 +43,22 @@ def _download(url, dest, log):
                 log(f"[models]   {got * 100 // total}%  ({got // 1048576}/{total // 1048576} MB)")
 
 
+def ensure_embedding(models_dir, log=print):
+    """可选：本地向量检索模型 bge-small-zh-v1.5（int8 ONNX + vocab），从 ModelScope 拉。
+    缺它则检索退回关键词，不阻塞主流程。"""
+    md = Path(models_dir) / "bge-small-zh-v1.5"
+    if (md / "onnx" / "model_int8.onnx").exists() and (md / "vocab.txt").exists():
+        log("[models] bge-small-zh 已就绪"); return False
+    try:
+        from modelscope import snapshot_download
+        log("[models] 下载 bge-small-zh-v1.5（向量检索，可选，约 24MB）…")
+        snapshot_download("Xenova/bge-small-zh-v1.5",
+                          allow_patterns=["onnx/model_int8.onnx", "vocab.txt"], local_dir=str(md))
+        log("[models] bge-small-zh 完成"); return True
+    except Exception as e:
+        log(f"[models] 向量模型下载跳过（检索退回关键词）：{e}"); return False
+
+
 def ensure_models(models_dir, include_sensevoice=True, log=print):
     """补齐缺失模型。返回下载了的模型名列表。已就绪则跳过。"""
     models_dir = Path(models_dir)
@@ -71,6 +87,7 @@ def ensure_models(models_dir, include_sensevoice=True, log=print):
             raise RuntimeError(f"{k} 下载后仍缺文件：{still}")
         log(f"[models] {k} 完成")
         fetched.append(k)
+    ensure_embedding(models_dir, log)   # 可选向量模型，失败不影响 ASR
     return fetched
 
 

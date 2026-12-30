@@ -103,6 +103,7 @@ def main():
     hub = Hub(); stop_flag = threading.Event()
     terms = TermStore(path=str(store_dir / "terms.json"))
     prep = Prep(store_dir=store_dir, terms=terms)
+    prep.models_dir = str(args.models)   # 启用本地向量召回（缺模型自动退回关键词）
     vp = None
     try:
         vp = Voiceprint()  # 载入声纹档案，客户端「声纹」面板才显示（网页采集走 sys 轨，不用声纹判定）

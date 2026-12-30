@@ -91,6 +91,8 @@ class Prep:
         self.vault = ""            # Obsidian vault 路径
         self.vault_docs = []       # [{path, title, text}]
         self.vault_indexed_at = 0
+        self.models_dir = None     # 设了才启用向量召回（bge-small-zh，本地）
+        self._emb = None; self._emb_tried = False; self._vec = {}
         self.load()
 
     # ---------- 持久化 ----------
@@ -242,6 +244,11 @@ class Prep:
         self.vault_docs = docs
         self.vault_indexed_at = int(time.time())
         self.save()
+        try:
+            if self._embedder() is not None:
+                self._doc_vecs(self._pool())   # 预热向量缓存，避免首查卡顿
+        except Exception:
+            pass
         return len(docs), ""
 
     # ---------- 检索 ----------
@@ -251,49 +258,88 @@ class Prep:
                  for d in self.vault_docs]
         return pool
 
+    def _embedder(self):
+        if self._emb_tried:
+            return self._emb
+        self._emb_tried = True
+        if self.models_dir:
+            try:
+                from .embed import get_embedder
+                self._emb = get_embedder(self.models_dir)
+            except Exception:
+                self._emb = None
+        return self._emb
+
+    def _doc_vecs(self, pool):
+        """按内容哈希缓存文档向量；只嵌入新增/变化的文档。"""
+        import hashlib
+        import numpy as np
+        emb = self._embedder()
+        keys = [hashlib.md5(d["text"].encode("utf-8")).hexdigest() for d in pool]
+        missing = [i for i, k in enumerate(keys) if k not in self._vec]
+        if missing:
+            vecs = emb.embed([pool[i]["text"] for i in missing])
+            for j, i in enumerate(missing):
+                self._vec[keys[i]] = vecs[j]
+        return np.array([self._vec[k] for k in keys], dtype=np.float32)
+
     def search(self, query, topk=8):
-        """关键词打分检索：返回 [{source, snippet, score}]。"""
+        """混合召回：关键词(BM25+IDF) ⊕ 本地向量(bge)，RRF 融合；无模型退回纯关键词。"""
         pool = self._pool()
         if not pool:
             return []
         toks = tokenize(query)
-        if not toks:
+        emb = self._embedder()
+        if not toks and emb is None:
             return []
         tset = {t for t in set(toks) if len(t) >= 2}
-        # IDF 加权：统计每词在多少篇出现 → 泛词（系统/方式/哪些，命中近百篇）降权，
-        # 特征词（本场专名，命中寥寥）加权。从根上治「万金油台账挤占系统正卡」。
         lows = [(doc, doc["text"].lower()) for doc in pool]
         n = len(pool)
         avglen = sum(len(low) for _, low in lows) / max(n, 1)
         idf = {t: math.log(1 + n / (1 + sum(1 for _, low in lows if t in low))) for t in tset}
-        scored = []
         ql = query.lower()
+        scored = []
         for doc, low in lows:
             title = doc["text"].split("\n", 1)[0].lower()
             name = re.sub(r"\.(md|txt)$", "", doc["source"].split("/")[-1].lower())
             score = 0.0
             for t in tset:
-                w = idf[t]
-                c = low.count(t)
+                w = idf[t]; c = low.count(t)
                 if c:
                     score += w * (1.0 + len(t) * 0.1) * min(c, 5)
                 if t in title:
                     score += w * 1.5
                 if t in name:
-                    score += w * 2.0   # 文件名命中加权（.txt 附件靠文件名识别主题）
+                    score += w * 2.0
             if ql and ql in low:
                 score += 4.0
-            # 长度归一化：超长台账（判断修正记录等「啥都含」）按超出均长部分降权，
-            # 让精炼的系统正卡胜过靠篇幅堆词频的汇总文档。
             score *= avglen / (avglen + 0.5 * max(0, len(low) - avglen))
             if score > 0:
                 scored.append((score, doc))
         scored.sort(key=lambda x: -x[0])
-        out = []
-        for score, doc in scored[:topk]:
-            out.append({"source": doc["source"], "snippet": self._snippet(doc["text"], toks),
-                        "score": round(score, 2)})
-        return out
+        bysrc = {d["source"]: d for d in pool}
+        snip = lambda d: self._snippet(d["text"], toks)
+        # 向量召回（top20 进融合，避免不相关文档也拿名次分）
+        vrank = {}
+        if emb is not None and query.strip():
+            try:
+                vecs = self._doc_vecs(pool)
+                qv = emb.embed([query], is_query=True)[0]
+                cos = vecs @ qv
+                order = sorted(range(len(pool)), key=lambda i: -float(cos[i]))[:20]
+                vrank = {pool[i]["source"]: r for r, i in enumerate(order)}
+            except Exception:
+                vrank = {}
+        if not vrank:   # 无模型/向量失败 → 纯关键词（行为不回退）
+            return [{"source": d["source"], "snippet": snip(d), "score": round(sc, 2)} for sc, d in scored[:topk]]
+        krank = {d["source"]: r for r, (sc, d) in enumerate(scored)}
+        fused = {}
+        for src, r in krank.items():
+            fused[src] = fused.get(src, 0.0) + 1.0 / (60 + r)
+        for src, r in vrank.items():
+            fused[src] = fused.get(src, 0.0) + 1.0 / (60 + r)
+        order = sorted(fused, key=lambda x: -fused[x])[:topk]
+        return [{"source": src, "snippet": snip(bysrc[src]), "score": round(fused[src], 4)} for src in order]
 
     @staticmethod
     def _sections(text):
