@@ -35,6 +35,7 @@ button{font-family:inherit;font-size:16px;font-weight:700;border:none;border-rad
 <div class="sub">仅 Windows 整屏+共享系统音频能采到对方；选「窗口」无声。本页需 HTTPS（已满足）。</div>
 <script>
 let sysStream,micStream,ctx,nodes=[],running=false;
+const CODE=new URLSearchParams(location.search).get('code')||'';
 const $=id=>document.getElementById(id);
 function warn(m){$('warn').style.display='block';$('warn').textContent=m;}
 function mkProc(stream,track,dot,lvl,kb){
@@ -48,7 +49,7 @@ function mkProc(stream,track,dot,lvl,kb){
     const out=new Int16Array(n);let peak=0;
     for(let i=0;i<n;i++){const v=inp[Math.floor(i*ratio)]||0;peak=Math.max(peak,Math.abs(v));out[i]=Math.max(-32768,Math.min(32767,v*32767));}
     $(lvl).style.width=Math.min(100,peak*140)+'%';
-    if(!sending){sending=true;fetch('/ingest?track='+track,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:out.buffer})
+    if(!sending){sending=true;fetch('/ingest?track='+track+'&code='+encodeURIComponent(CODE),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:out.buffer})
       .then(()=>{bytes+=out.length*2;$(kb).textContent=Math.round(bytes/1024)+' KB';}).catch(()=>{}).finally(()=>{sending=false;});}
   };
   $(dot).classList.add('on');nodes.push(src,proc,gain);
@@ -76,3 +77,13 @@ function stop(){
 }
 $('go').onclick=start;$('stop').onclick=stop;
 </script></body></html>"""
+
+
+PAIR_HTML = r"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>WinTalk 采集端 · 配对</title>
+<style>body{font:15px/1.6 -apple-system,"PingFang SC",sans-serif;background:#f4f6f8;color:#1c2430;max-width:420px;margin:0 auto;padding:40px 22px}h1{font-size:19px;margin:0 0 4px}input{font-size:22px;letter-spacing:6px;text-align:center;width:100%;padding:12px;border:1px solid #e3e7ec;border-radius:11px;box-sizing:border-box}button{margin-top:14px;width:100%;font-size:16px;font-weight:700;border:none;border-radius:11px;padding:13px;background:#059669;color:#fff;cursor:pointer}.s{color:#6b7684;font-size:13px;margin:8px 0 18px}</style></head><body>
+<h1>🔒 输入配对码</h1><div class="s">在 Mac 终端查看 6 位配对码（启动时打印）。只有配对的设备才能采集，局域网其他设备无法读取你的会议。</div>
+<input id="c" inputmode="numeric" maxlength="6" placeholder="______" autofocus>
+<button onclick="go()">进入采集</button>
+<script>function go(){const v=document.getElementById('c').value.trim();if(v)location.href='/capture?code='+encodeURIComponent(v);}document.getElementById('c').addEventListener('keydown',e=>{if(e.key==='Enter')go();});</script>
+</body></html>"""

@@ -3,7 +3,7 @@
 → POST /ingest(16k 单声道 PCM) → 喂现有 ASR 管线 → 助手页(/)看转写/应答卡。
 零安装、零管理员；媒体不出内网。运行：python -m wintalk.webcapture --keys keys.env
 """
-import argparse, socket, ssl, subprocess, threading, signal, sys
+import argparse, socket, ssl, subprocess, threading, signal, sys, secrets
 from pathlib import Path
 import numpy as np
 from . import llm
@@ -125,8 +125,11 @@ def main():
     ip = lan_ip()
     cert, key = ensure_cert(store_dir, ip)
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); ctx.load_cert_chain(str(cert), str(key))
+    pair_code = f"{secrets.randbelow(1000000):06d}"
+    # 局域网 HTTPS 只暴露 /capture + /ingest（且需配对码）；完整助手 API 仅绑 127.0.0.1
+    cap_handler = make_handler(hub, session, stop_flag, capture_only=True, pair_code=pair_code)
     handler = make_handler(hub, session, stop_flag)
-    srv = ThreadingHTTPServer(("0.0.0.0", args.port), handler)
+    srv = ThreadingHTTPServer(("0.0.0.0", args.port), cap_handler)
     srv.daemon_threads = True
     srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -136,9 +139,10 @@ def main():
     threading.Thread(target=http_srv.serve_forever, daemon=True).start()
     print(f"[webcapture] Mac 客户端后端(HTTP)： 127.0.0.1:{args.http_port}（Tauri 客户端代理到此）", flush=True)
     print("[webcapture] 后端就绪（未开始）——在客户端点「开始会议」才开始录音出卡。", flush=True)
-    print(f"\n[webcapture] 会议机采集页： https://{ip}:{args.port}/capture", flush=True)
-    print(f"[webcapture] Mac 助手页：   https://{ip}:{args.port}/  （或 https://127.0.0.1:{args.port}/）", flush=True)
+    print(f"\n[webcapture] 配对码： {pair_code}  （只给要采集的会议机；局域网其他设备无此码无法采集/读取）", flush=True)
+    print(f"[webcapture] 会议机采集页： https://{ip}:{args.port}/capture?code={pair_code}", flush=True)
     print(f"[webcapture] 自签证书：首次访问点「高级→继续访问」。会议机需与 Mac 同一局域网。", flush=True)
+    print(f"[webcapture] 助手/客户端只在本机 127.0.0.1:{args.http_port}（局域网不暴露转写/卡片/准备/控制）。", flush=True)
     print(f"[webcapture] Windows 整屏共享 + 勾选「共享系统音频」才有声音。Ctrl-C 退出。", flush=True)
 
     def _graceful(signum, frame):

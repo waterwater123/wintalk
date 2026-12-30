@@ -14,7 +14,7 @@ _LEGACY_UI = Path(__file__).resolve().parent.parent / "ui" / "index.html"
 UI_PATH = _CLIENT_UI if _CLIENT_UI.exists() else _LEGACY_UI
 
 
-def make_handler(hub: Hub, session, stop_flag):
+def make_handler(hub: Hub, session, stop_flag, capture_only=False, pair_code=None):
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
@@ -29,6 +29,11 @@ def make_handler(hub: Hub, session, stop_flag):
             self.end_headers()
             self.wfile.write(body)
 
+        def _pair_ok(self):
+            from urllib.parse import urlparse, parse_qs
+            q = parse_qs(urlparse(self.path).query)
+            return bool(pair_code) and q.get("code", [""])[0] == pair_code
+
         def do_GET(self):
             try:
                 self._get()
@@ -36,6 +41,16 @@ def make_handler(hub: Hub, session, stop_flag):
                 self._json({"ok": False, "error": str(e)}, 500)
 
         def _get(self):
+            if capture_only:
+                if self.path.split("?")[0] == "/capture":
+                    from .capture_page import CAPTURE_HTML, PAIR_HTML
+                    b = (CAPTURE_HTML if self._pair_ok() else PAIR_HTML).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/html; charset=utf-8")
+                    self.send_header("Content-Length", str(len(b)))
+                    self.end_headers(); self.wfile.write(b); return
+                self.close_connection = True
+                self._json({"ok": False, "error": "not found"}, 404); return
             if self.path == "/capture":
                 from .capture_page import CAPTURE_HTML
                 b = CAPTURE_HTML.encode("utf-8")
@@ -154,6 +169,13 @@ def make_handler(hub: Hub, session, stop_flag):
                 self._json({"ok": False, "error": str(e)}, 500)
 
         def _post(self):
+            if capture_only:
+                p = self.path.split("?")[0]
+                if p != "/ingest" or not self._pair_ok():
+                    n0 = int(self.headers.get("Content-Length") or 0)
+                    if n0: self.rfile.read(n0)
+                    self.close_connection = True
+                    self._json({"ok": False, "error": "forbidden"}, 403 if p == "/ingest" else 404); return
             n = int(self.headers.get("Content-Length") or 0)
             if self.path.split("?")[0] == "/ingest":
                 raw = self.rfile.read(n) if n else b""
