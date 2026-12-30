@@ -8,6 +8,8 @@ The name, in one line: **win the conversation**.
 
 ## Interface
 
+▶ **[Try it in 60 seconds (nothing to install, right in your browser)](https://waterwater123.github.io/wintalk/demo/)**
+
 **The second you get put on the spot, it takes the other side's words apart and hands you an answer you can read aloud.**
 
 38-second live capture: the other side pushes back → answer cards pop up (① an opener to read aloud, ② a script to keep going; stance / points / flaw tucked under "for reference").
