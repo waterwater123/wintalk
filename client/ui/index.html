@@ -57,7 +57,7 @@
   body.side-hidden #side{display:none}
   .nav{width:46px;height:46px;border-radius:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;
     gap:2px;color:var(--dim);cursor:pointer;font-size:9px;border:1px solid transparent;background:transparent}
-  .nav .ic{font-size:18px;line-height:1}
+  .nav .ic{font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center;height:20px}
   .nav:hover{background:#eef1f5;color:var(--fg)}
   .nav.active{background:rgba(5,150,105,.1);color:var(--accent);border-color:rgba(5,150,105,.35)}
   .nav.alert-on .ic::after{content:"";display:block;width:6px;height:6px;border-radius:50%;background:var(--warn);
@@ -121,45 +121,35 @@
   .abtn.noq.done{opacity:.35;pointer-events:none}
   .empty{color:var(--dim);text-align:center;padding:40px 10px;font-size:13px;line-height:1.9}
 
-  /* ===== 单卡轮播 ===== */
-  #carousel{flex:1;display:flex;align-items:stretch;gap:10px;padding:12px 14px;min-height:0}
-  .arrow{flex:none;width:40px;display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--dim);
-    cursor:pointer;border-radius:10px;border:none;background:transparent;user-select:none}
-  .arrow:hover{background:#eef1f5;color:var(--fg)}
-  .arrow.disabled{opacity:.25;pointer-events:none}
   #cardwrap{flex:1;display:flex;flex-direction:column;min-width:0}
-  #cardtop{display:flex;align-items:center;gap:9px;margin-bottom:8px;flex:none;min-height:24px}
   .badge{font-size:11px;padding:2px 9px;border-radius:7px;font-weight:700}
   .badge.T1a{background:rgba(22,163,74,.13);color:#15803d}
   .badge.T1b{background:rgba(217,119,6,.14);color:#c2410c}
   .badge.T2{background:rgba(100,116,139,.14);color:#475569}
+  .badge.sem-q{background:rgba(37,99,235,.12);color:#1d4ed8}
+  .badge.sem-f{background:rgba(217,119,6,.14);color:#c2410c}
+  .badge.sem-c{background:rgba(185,28,28,.12);color:#b91c1c}
   .badge.lock{background:rgba(100,116,139,.14);color:#475569}
   .badge.merged{background:rgba(37,99,235,.12);color:#1d4ed8}
   .badge.regen{background:rgba(219,39,119,.12);color:#be185d}
   .cid{color:var(--dim);font-size:12px}
-  #dots{display:flex;gap:6px;margin-left:4px;max-width:170px;overflow-x:auto;padding:3px 1px;flex:none}
-  .dotc{width:7px;height:7px;border-radius:50%;background:#cbd2dc;cursor:pointer;flex:none;border:none;padding:0}
-  .dotc:hover{background:#9aa4b2}
-  .dotc.on{background:var(--accent)}
-  #counter{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
   #newBadge{display:none;font-size:11px;font-weight:700;padding:2px 9px;border-radius:99px;cursor:pointer;
     background:rgba(5,150,105,.12);color:var(--accent);border:1px solid rgba(5,150,105,.4);white-space:nowrap;
     animation:pulse 1.6s ease infinite}
   #newBadge.show{display:inline-block}
   @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(5,150,105,.25)}50%{box-shadow:0 0 0 5px rgba(5,150,105,0)}}
-  #cardtop .right{margin-left:auto;display:flex;gap:10px;align-items:center;flex:none}
   .toggle{font-size:11px;color:var(--dim);display:inline-flex;align-items:center;gap:5px;cursor:pointer;user-select:none}
   .toggle .sw{width:26px;height:15px;border-radius:99px;background:var(--accent);position:relative;transition:background .15s;flex:none}
   .toggle .sw::after{content:"";position:absolute;right:2px;top:2px;width:11px;height:11px;border-radius:50%;background:#fff;transition:left .15s,right .15s}
   .toggle.off .sw{background:#cbd2dc}
   .toggle.off .sw::after{right:13px}
-  #lockBtn{font-size:11px;color:#475569;background:rgba(100,116,139,.1);border:1px solid rgba(100,116,139,.35);
+  #lockBtn{display:none;font-size:11px;color:#475569;background:rgba(100,116,139,.1);border:1px solid rgba(100,116,139,.35);
     border-radius:7px;padding:3px 9px;cursor:pointer;white-space:nowrap}
   #lockBtn:hover{background:rgba(100,116,139,.18)}
   #lockBtn.on{color:#b45309;background:rgba(217,119,6,.12);border-color:rgba(217,119,6,.45)}
 
-  #cardBox{flex:none;background:var(--panel);border:1px solid rgba(5,150,105,.4);border-radius:14px;padding:14px 16px;
-    overflow-y:auto;box-shadow:0 2px 10px rgba(30,40,60,.06);min-height:0}
+  #cardBox{flex:none;background:var(--panel);border:1px solid rgba(5,150,105,.4);border-radius:15px;padding:0;
+    overflow-y:auto;box-shadow:0 3px 14px rgba(23,34,46,.06);min-height:0}
   #cardBox.locked{border-color:rgba(217,119,6,.55)}
   #cardBox.flash{animation:flash .8s ease}
   @keyframes flash{from{box-shadow:0 0 0 3px rgba(5,150,105,.45)}to{box-shadow:0 2px 10px rgba(30,40,60,.06)}}
@@ -167,7 +157,7 @@
   #cardStack{display:flex;flex-direction:column;gap:10px}
   .ccard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 14px;cursor:pointer;flex:none}
   .ccard.expanded{border-color:rgba(5,150,105,.4);box-shadow:0 2px 10px rgba(30,40,60,.06);cursor:default;padding:0}
-  .ccard.collapsed{opacity:.82}
+  .ccard.collapsed{opacity:1}
   .ccard.collapsed:hover{border-color:rgba(5,150,105,.4);opacity:1}
   .cchead{display:flex;align-items:center;gap:8px}
   .cchead .cq{font-weight:600;color:var(--fg);font-size:13px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -220,6 +210,70 @@
   .cbar{display:flex;align-items:center;gap:4px;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
   .cbar .lat{margin-left:auto;color:var(--dim);font-size:11px;font-variant-numeric:tabular-nums}
   .cbtn{background:transparent;border:none;color:#9aa4b2;border-radius:7px;padding:4px 8px;font-size:13px;cursor:pointer}
+  .khead{display:flex;align-items:center;gap:8px;padding:11px 16px 0}
+  .ktag{font-size:11px;font-weight:700;border-radius:6px;padding:1px 8px}
+  .ktag.sem-q{background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe}
+  .ktag.sem-f{background:#fffbeb;color:#b45309;border:1px solid #fde68a}
+  .ktag.sem-c{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}
+  .kfrom{font-size:11.5px;color:var(--dim);cursor:pointer}
+  .kfrom u{color:#2563eb;text-decoration:none;border-bottom:1px dashed #bfdbfe}
+  .ksp{flex:1}
+  .klock{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:3px 10px}
+  .kq{font-size:16px;font-weight:700;line-height:1.5;padding:8px 16px 10px}
+  .kmoves{display:flex;align-items:center;gap:8px;padding:0 16px 10px}
+  .kmoves .klab{font-size:11px;color:var(--dim)}
+  .kseg{display:inline-flex;background:#f1f4f7;border:1px solid var(--line);border-radius:9px;padding:2px}
+  .kseg span{font-size:12px;padding:3px 12px;border-radius:7px;color:var(--dim);cursor:pointer}
+  .kseg span.on{background:var(--panel);color:#047857;font-weight:700;box-shadow:0 1px 4px rgba(23,34,46,.1)}
+  .ksay{display:flex;gap:12px;align-items:flex-start;margin:0 16px 10px;border-radius:12px;padding:13px 14px}
+  .ksay.one{background:#ecfdf5;border:1px solid #a7f3d0}
+  .ksay.two{background:#eff6ff;border:1px solid #bfdbfe}
+  .kn{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding-top:2px}
+  .kn b{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff}
+  .ksay.one .kn b{background:#059669}.ksay.two .kn b{background:#2563eb}
+  .kn i{font-style:normal;font-size:10px;font-weight:700;letter-spacing:1px}
+  .ksay.one .kn i{color:#047857}.ksay.two .kn i{color:#2563eb}
+  .ksay .body{flex:1;min-width:0}
+  .ksay.one .body{font-size:19px;font-weight:700;color:#064e3b;line-height:1.5}
+  .ksay.two .body{font-size:16.5px;font-weight:600;color:#1e40af;line-height:1.6}
+  .kcopy{flex:none;background:transparent;border:none;color:#98a2b0;padding:4px;border-radius:7px;cursor:pointer}
+  .kcopy:hover{background:rgba(5,150,105,.1);color:#047857}
+  .kref{margin:2px 16px 12px;background:#f8fafc;border:1px solid var(--line);border-radius:11px;padding:10px 13px}
+  .krh{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--dim);font-weight:600;cursor:pointer}
+  .kcar{display:inline-flex;transition:transform .15s}
+  .kref.collapsed .krefbody{display:none}
+  .kref.collapsed .kcar{transform:rotate(-90deg)}
+  .krefbody{margin-top:7px}
+  .kline{font-size:12.5px;line-height:1.75;color:#3f4a58}
+  .kline b,.kline strong{color:var(--fg)}
+  .kk{display:inline-block;font-size:11px;font-weight:700;color:var(--dim);min-width:34px}
+  .kflaw{color:#b91c1c}
+  .ksrcs{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .ksrc{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#0369a1;background:#f0f9ff;border:1px solid #bae6fd;border-radius:99px;padding:1px 9px}
+  .kfoot{display:flex;align-items:center;gap:4px;padding:8px 12px;border-top:1px solid var(--line)}
+  .kbtn{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--dim);padding:4px 10px;border-radius:8px;background:transparent;border:none;cursor:pointer}
+  .kbtn:hover{background:#f1f5f9}
+  .kbtn.kunlk{color:#b45309}
+  .kmini{display:flex;align-items:center;gap:10px;padding:11px 15px}
+  .kmini .kmq{flex:1;font-size:13px;font-weight:600;color:#3f4a58;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kmini .kmt{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .kmini .klkmini{color:#b45309;display:inline-flex}
+  .onboard{padding:22px 18px;max-width:460px;margin:0 auto}
+  .oh{font-size:22px;font-weight:800;letter-spacing:.3px}
+  .osub{font-size:13px;color:var(--dim);margin:8px 0 18px;line-height:1.7}
+  .ostep{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:12px 14px;margin-bottom:9px}
+  .ostep.done{border-color:#a7f3d0;background:#ecfdf5}
+  .oic{flex:none;width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:#f1f5f9;color:var(--dim)}
+  .ostep.done .oic{background:#059669;color:#fff}
+  .otx{flex:1;min-width:0}.otx b{font-size:13.5px}
+  .osug{font-size:11px;color:#b45309;font-weight:600}
+  .od{font-size:12px;color:var(--dim);margin-top:1px}
+  .obtn{flex:none;font-size:12.5px;font-weight:600;padding:6px 14px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--fg);cursor:pointer}
+  .obtn.pri{background:#059669;border-color:#059669;color:#fff}
+  .ook{flex:none;font-size:12px;font-weight:700;color:#047857;display:inline-flex;align-items:center;gap:5px}
+  .ofoot{margin-top:16px;font-size:11.5px;color:#98a2b0;line-height:1.9}
+  .ofoot kbd{background:#f1f4f7;border:1px solid #d7dde5;border-bottom-width:2px;border-radius:5px;padding:0 6px;font-size:11px}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
   .cbtn:hover{background:rgba(5,150,105,.1);color:#047857}
 
   /* ===== 面板（右侧滑出） ===== */
@@ -345,16 +399,16 @@
   <div id="prepNudge">💡 会前准备还是空的——填上你的项目要点 / 简历，「结合你的项目」这类问题才会按你的经历答，而不是只给定义。<a id="prepNudgeLink">去填写 →</a></div>
   <div id="body">
     <div id="side">
-      <button class="nav" id="nav-vp" title="我的声纹 / 常用的人"><span class="ic">🎙</span>声纹</button>
-      <button class="nav" id="nav-pp" title="会前准备：主题 / 材料 / 知识库"><span class="ic">📋</span>准备</button>
-      <button class="nav" id="nav-comm" title="沟通排期：提前建多场，各自准备"><span class="ic">🗓</span>排期</button>
-      <button class="nav" id="nav-tf" title="术语表（热词）"><span class="ic">🔤</span>术语</button>
-      <button class="nav" id="nav-setup" title="设置状态总览 + 声音自检"><span class="ic">✅</span>状态</button>
+      <button class="nav" id="nav-vp" title="我的声纹 / 常用的人"><span class="ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg></span>声纹</button>
+      <button class="nav" id="nav-pp" title="会前准备：主题 / 材料 / 知识库"><span class="ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/></svg></span>准备</button>
+      <button class="nav" id="nav-comm" title="沟通排期：提前建多场，各自准备"><span class="ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>排期</button>
+      <button class="nav" id="nav-tf" title="术语表（热词）"><span class="ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span>术语</button>
+      <button class="nav" id="nav-setup" title="设置状态总览 + 声音自检"><span class="ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span>状态</button>
       <div class="sp"></div>
-      <button class="nav" id="nav-settings" title="设置"><span class="ic">⚙️</span>设置</button>
-      <button id="sideCollapse" title="收起工具栏（⌘⌥H）">⟨</button>
+      <button class="nav" id="nav-settings" title="设置"><span class="ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg></span>设置</button>
+      <button id="sideCollapse" title="收起工具栏（⌘⌥H）"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
     </div>
-    <button id="sideShow" title="展开工具栏（⌘⌥H）">⟩</button>
+    <button id="sideShow" title="展开工具栏（⌘⌥H）"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
     <div id="main">
       <div class="pane" id="topPane">
         <div class="phead"><span class="t">对话内容</span><span>谁说了什么</span><span class="cnt" id="cnt-left">0 条</span></div>
@@ -362,8 +416,8 @@
       </div>
       <div id="divider" title="拖动调整左右比例；双击复位"></div>
       <div class="pane" id="bottomPane">
-        <div class="phead"><span class="t">答案建议</span><span class="cnt" id="cnt-right">0 张</span><span style="flex:1"></span><span id="newBadge" title="跳到最新一张">＋0 新</span><span class="toggle" id="followToggle" title="开启后自动跟随新卡（F）">跟随最新 <span class="sw"></span></span><button id="lockBtn" title="锁定当前卡：不被新卡抽走（L）">🔒 锁定</button></div>
-        <div id="cardStack" class="scroll"><div class="empty">等待问题…<br><span style="font-size:12px">对方提问后，这里会出现「开口句 + 话术」应答卡</span></div></div>
+        <div class="phead"><span class="t">答案建议</span><span class="cnt" id="cnt-right">0 张</span><span style="flex:1"></span><span id="newBadge" title="跳到最新一张">＋0 新</span><span class="toggle" id="followToggle" role="switch" aria-checked="true" tabindex="0" title="开启后自动跟随新卡（F）">跟随最新 <span class="sw"></span></span><button id="lockBtn" title="锁定当前卡：不被新卡抽走（L）">🔒 锁定</button></div>
+        <div id="cardStack" class="scroll" aria-live="polite"><div class="empty">等待问题…<br><span style="font-size:12px">对方提问后，这里会出现「开口句 + 话术」应答卡</span></div></div>
       </div>
     </div>
   </div>
@@ -584,7 +638,7 @@
     <div class="sect" style="margin-top:2px">
       <div class="prt">快捷键</div>
       <div class="setrow"><div class="grow">开始 / 停止会议</div><kbd>空格</kbd></div>
-      <div class="setrow"><div class="grow">上一张 / 下一张答案卡</div><span><kbd>←</kbd> <kbd>→</kbd></span></div>
+      <div class="setrow"><div class="grow">更新一张 / 更早一张（答案卡）</div><span><kbd>←</kbd> <kbd>→</kbd></span></div>
       <div class="setrow"><div class="grow">锁定 / 解锁当前卡</div><kbd>L</kbd></div>
       <div class="setrow"><div class="grow">跟随最新开关</div><kbd>F</kbd></div>
       <div class="setrow"><div class="grow">收起 / 展开工具栏</div><kbd>⌘⌥H</kbd></div>
@@ -706,10 +760,11 @@ function renderRow(div,ev,isPartial){
     acts='<span class="acts">'
       +'<button class="abtn ok" title="对：确认这个判断，帮系统校准">✓</button>'
       +'<button class="abtn bad" title="错：点一下纠正">✗</button>'
-      +(ev.track==='sys'?'<button class="abtn ans" title="按这句要一张应答卡">答</button><button class="abtn noq" title="这句不用我回应（记一条标注）">不用</button>':'')
+      +(ev.track==='sys'?'<button class="abtn ans" title="跳到这句的应答卡；没有就要一张">应答↗</button><button class="abtn noq" title="这句不用我回应（记一条标注）">不用</button>':'')
       +'</span>';
   }
   const cidTip = (ev.cid!=null) ? ` title="声纹簇 #${ev.cid} · 相似度 ${ev.sim==null?'—':ev.sim}。点一下纠正这个人的身份"` : '';
+  uttMeta[ev.id]={t0:ev.t0||0,cue:ev.cue||'',spk:label};
   div.innerHTML=`<span class="tm">${fmt(ev.t0||0)}</span><span class="who ${whoClass(ev)}"${cidTip}>${esc(label)}<span class="pen">✎</span></span><span class="txt"></span>${cueMark}${acts}`;
   div.querySelector('.txt').textContent=ev.text||'';
   div.classList.toggle('partial', !!isPartial);
@@ -734,7 +789,7 @@ function renderRow(div,ev,isPartial){
     if(ev.track==='mic'){askFix(ev.id,bb);}
     else{const tx=div.querySelector('.txt');askEditText(ev.id,tx.textContent,tx);}};
   const ab=div.querySelector('.ans'), nb=div.querySelector('.noq');
-  if(ab) ab.onclick=(e)=>{e.stopPropagation();post2('/utterance/card',{id:ev.id}).then(()=>toast('已按这句出卡'));};
+  if(ab) ab.onclick=(e)=>{e.stopPropagation();const ci=cards.findIndex(c=>c.for===ev.id);if(ci>=0){goTo(ci);}else{post2('/utterance/card',{id:ev.id}).then(()=>toast('已按这句出卡'));}};
   if(nb) nb.onclick=(e)=>{e.stopPropagation();
     post2('/utterance/label',{id:ev.id,needs_response:false,text:ev.text||'',cue:ev.cue||''})
       .then(()=>{nb.classList.add('done');toast('已记为「不用回应」');});};
@@ -877,6 +932,19 @@ function askFix(uid,el){
    - card_update：锁定卡忽略；否则原地更新（当前卡则重绘+闪烁）。
    - ‹ › / 圆点 / 计数 / ＋N 角标点击跳转；跳到最新即清角标。 */
 let cards=[], currentIndex=0, followNewest=true, unseen=0;
+const uttMeta={};   // uid → {t0,cue}：供折叠卡显示时间/语义标签
+const SVG={
+check:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+server:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg>',
+clip:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/></svg>',
+mic:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>',
+copy:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+regen:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>',
+lock:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+unlock:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>',
+chev:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
+file:'<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>'
+};
 let backendOnline=false;   // 由 SSE 连接状态驱动，空卡提示据此显示
 const locked=new Set();
 function cur(){return cards[currentIndex]||null;}
@@ -885,71 +953,95 @@ function renderChrome(){
   const c=cur(), n=cards.length;
   $('cnt-right').textContent=n+' 张';
   const nb=$('newBadge');nb.textContent='＋'+unseen+' 新';nb.classList.toggle('show',unseen>0);
-  $('followToggle').classList.toggle('off',!followNewest);
+  $('followToggle').classList.toggle('off',!followNewest);$('followToggle').setAttribute('aria-checked',followNewest?'true':'false');
   const lb=$('lockBtn');lb.disabled=!c;
   if(c){const lk=locked.has(c.id);lb.classList.toggle('on',lk);lb.textContent=lk?'🔓 解锁':'🔒 锁定';}
   else lb.textContent='🔒 锁定';
 }
 function emptyCardHtml(){
-  const tail=backendOnline
-    ? '后端已连接 · 点右上「开始会议」或按空格开始'
-    : '后端未启动？先在 prototype/ 运行 <b>python -m wintalk.cli --source capture</b>';
-  return '<div class="empty">等待问题…<br><span style="font-size:12px">对方提问后，这里会出现「开口句 + 话术」应答卡<br>'+tail+'</span></div>';
+  const svc=backendOnline?'<span class="ook">'+SVG.check+'运行中</span>':'<button class="obtn pri" data-act="start-svc">一键启动服务</button>';
+  return '<div class="onboard">'
+    +'<div class="oh">赢下这场谈话</div>'
+    +'<div class="osub">对方质疑 / 追问你时，右栏当场递上「开口就能念」的答案。三步就绪，全程本机运行。</div>'
+    +'<div class="ostep'+(backendOnline?' done':'')+'"><span class="oic">'+(backendOnline?SVG.check:SVG.server)+'</span><span class="otx"><b>本地服务</b><div class="od">转写 + 答案引擎</div></span>'+svc+'</div>'
+    +'<div class="ostep"><span class="oic">'+SVG.clip+'</span><span class="otx"><b>会前准备 <span class="osug">建议填写</span></b><div class="od">主题 + 你的项目材料，答案才贴合你的底牌</div></span><button class="obtn" data-act="go-prep">去填写 →</button></div>'
+    +'<div class="ostep"><span class="oic">'+SVG.mic+'</span><span class="otx"><b>开始会议</b><div class="od">照常说话，对方提问时看右栏</div></span><button class="obtn pri" data-act="start-meet">▶ 开始</button></div>'
+    +'<div class="ofoot">音频与资料不出本机 · <kbd>L</kbd> 锁定正在读的卡 · <kbd>空格</kbd> 开始/停止</div>'
+    +'</div>';
+}
+function wireEmpty(){
+  const box=$('cardStack');if(!box)return;
+  box.querySelectorAll('[data-act]').forEach(b=>{b.onclick=async(e)=>{e.stopPropagation();const a=b.getAttribute('data-act');
+    if(a==='start-svc'){b.textContent='启动中…';try{await (await fetch('/__client/backend?action=start')).json();toast('后端启动中…');waitBackend(15);}catch(e){toast('仅客户端可用','bad');}}
+    else if(a==='go-prep'){$('nav-pp').click();}
+    else if(a==='start-meet'){$('mainbtn').click();}
+  };});
 }
 function moveVariant(c,move){
   if(!move||move===c.move)return {opener:c.opener||'',script:c.script||''};
   const a=(c.alts||[]).find(x=>x.move===move);
   return a?{opener:a.opener||'',script:a.script||''}:{opener:c.opener||'',script:c.script||''};
 }
+function semLabel(c){const cue=(uttMeta[c.for]&&uttMeta[c.for].cue)||'';if(/追问/.test(cue))return '追问';if(c.tier==='T1b'||/质疑|反驳|挑战/.test(cue))return '质疑';return '提问';}
+function semClass(c){const s=semLabel(c);return s==='追问'?'sem-f':(s==='质疑'?'sem-c':'sem-q');}
 function buildCardBody(c){
-  let h=`<div class="q"></div>`;
-  const selMove=c._selMove||c.move||'';
-  const mv=moveVariant(c,selMove);
-  const moves=[];if(c.move)moves.push(c.move);(c.alts||[]).forEach(a=>{if(a.move&&!moves.includes(a.move))moves.push(a.move);});
-  if(moves.length>1){h+='<div class="moverow">'+moves.map(m=>'<button class="movebtn'+(m===selMove?' on':'')+'" data-move="'+esc(m)+'">'+esc(m)+(m===c.move?' ★':'')+'</button>').join('')+'</div>';}
-  if(mv.opener)h+=`<div class="opener"><span class="lab">开口句<br>念①</span><span class="say"></span><button class="copy" data-act="copy-opener" title="复制">⧉</button></div>`;
-  if(mv.script)h+=`<div class="speak2"><span class="lab">话术<br>接着念②</span><span class="say"></span><button class="copy" data-act="copy-script" title="复制">⧉</button></div>`;
-  if(c.stance||c.a||c.flaw)h+=`<div class="refdiv">以下供参考 · 不用照念</div>`;
-  if(c.stance)h+=`<div class="stance"><span class="k">判断</span><span class="sv"></span></div>`;
-  if(c.a)h+=`<div class="points"></div>`;
-  if(c.flaw)h+=`<div class="flaw"></div>`;
-  if(c.hint)h+=`<div class="hint">💡 ${esc(c.hint)}</div>`;
-  if(c.sources&&c.sources.length)h+=`<div class="src">来源：${esc(c.sources.join('、'))}</div>`;
-  if(c.needs_verify)h+=`<div class="verify">含未查证的事实，已标注「待核实」</div>`;
-  if(c.regenerated&&c.from_text)h+=`<div class="src">针对：${esc(c.from_text.slice(0,60))}</div>`;
-  if(c.corrected)h+=`<div class="src" style="color:#be185d">已按你的口头更正重答</div>`;
-  if(c.inferred)h+=`<div class="src" style="color:#7e22ce">结合你的回答推断出的问题（直接说原话更准）</div>`;
-  if(c.owner_src)h+=`<div class="src" style="color:#b45309">提问人：${esc(c.owner)}（${esc(c.owner_src)}，可能误判）</div>`;
-  if(c._mine)h+=`<div class="src mine">你实际说：${esc(c._mine)}</div>`;
-  h+=`<div class="cbar"><button class="cbtn" data-act="copy-a" title="复制答案">⧉</button><button class="cbtn" data-act="regen" title="重新回答">↻</button><span class="lat">首字 ${Math.round(c.ttfc_ms||0)}ms · 共 ${Math.round(c.total_ms||0)}ms</span></div>`;
+  const selMove=c._selMove||c.move||'';const mv=moveVariant(c,selMove);
+  const moves=[];if(c.move)moves.push(c.move);(c.alts||[]).forEach(x=>{if(x.move&&!moves.includes(x.move))moves.push(x.move);});
+  const sem=semLabel(c),semc=semClass(c),lk=locked.has(c.id);
+  const meta=uttMeta[c.for]||{};const tm=fmt(meta.t0||0);const spk=meta.spk||'对方';
+  let h='<div class="khead"><span class="ktag '+semc+'">'+esc(sem)+'</span>';
+  if(c.for)h+='<span class="kfrom" data-act="from" title="跳到这句转写">回应 <u>'+tm+' · '+esc(spk)+'</u></span>';
+  h+='<span class="ksp"></span>';
+  if(lk)h+='<span class="klock">'+SVG.lock+'已锁定 · 不会被新卡抽走</span>';
+  h+='</div><div class="kq"></div>';
+  if(moves.length>1)h+='<div class="kmoves"><span class="klab">应对策略</span><span class="kseg">'+moves.map(m=>'<span class="'+(m===selMove?'on':'')+'" data-move="'+esc(m)+'">'+esc(m)+(m===c.move?' ★':'')+'</span>').join('')+'</span></div>';
+  if(mv.opener)h+='<div class="ksay one"><span class="kn"><b>①</b><i>开口句</i></span><span class="body"></span><button class="kcopy" data-act="copy-opener" title="复制">'+SVG.copy+'</button></div>';
+  if(mv.script)h+='<div class="ksay two"><span class="kn"><b>②</b><i>话术</i></span><span class="body"></span><button class="kcopy" data-act="copy-script" title="复制">'+SVG.copy+'</button></div>';
+  const hasRef=c.stance||c.a||c.flaw||c.hint||(c.sources&&c.sources.length)||c.needs_verify||c.inferred||c.owner_src||c._mine||c.corrected||(c.regenerated&&c.from_text);
+  if(hasRef){
+    h+='<div class="kref"><div class="krh" data-act="reftoggle">参考 · 不用照念<span class="ksp"></span><span class="kcar">'+SVG.chev+'</span></div><div class="krefbody">';
+    if(c.stance)h+='<div class="kline"><span class="kk">判断</span><span class="kstance"></span></div>';
+    if(c.a)h+='<div class="kline"><span class="kk">要点</span><span class="kpoints"></span></div>';
+    if(c.flaw)h+='<div class="kline kflaw"><span class="kk" style="color:#b91c1c">漏洞</span><span class="kflawt"></span></div>';
+    if(c.hint)h+='<div class="kline">💡 '+esc(c.hint)+'</div>';
+    if(c.needs_verify)h+='<div class="kline" style="color:#b45309">含未查证的事实，已标注「待核实」</div>';
+    if(c.regenerated&&c.from_text)h+='<div class="kline">针对：'+esc(c.from_text.slice(0,60))+'</div>';
+    if(c.corrected)h+='<div class="kline" style="color:#be185d">已按你的口头更正重答</div>';
+    if(c.inferred)h+='<div class="kline" style="color:#7e22ce">结合你的回答推断出的问题（直接说原话更准）</div>';
+    if(c.owner_src)h+='<div class="kline" style="color:#b45309">提问人：'+esc(c.owner)+'（'+esc(c.owner_src)+'，可能误判）</div>';
+    if(c._mine)h+='<div class="kline" style="color:#1d4ed8">你实际说：'+esc(c._mine)+'</div>';
+    if(c.sources&&c.sources.length)h+='<div class="ksrcs">'+c.sources.map(x=>'<span class="ksrc">'+SVG.file+esc(x)+'</span>').join('')+'</div>';
+    h+='</div></div>';
+  }
+  h+='<div class="kfoot"><button class="kbtn" data-act="copy-a">'+SVG.copy+'复制答案</button><button class="kbtn" data-act="regen">'+SVG.regen+'重新回答</button><span class="ksp"></span><button class="kbtn '+(lk?'kunlk':'klk')+'" data-act="lock">'+(lk?SVG.unlock+'解锁':SVG.lock+'锁定')+'</button></div>';
   return h;
 }
 function wireExpanded(c){
   const box=$('cardBox');if(!box)return;
   const selMove=c._selMove||c.move||'';const mv=moveVariant(c,selMove);
-  box.querySelectorAll('.movebtn').forEach(b=>{b.onclick=(e)=>{e.stopPropagation();c._selMove=b.getAttribute('data-move');renderCarousel();};});
-  box.querySelector('.q').textContent=c.q||'';
-  if(mv.opener)box.querySelector('.opener .say').textContent=mv.opener;
-  if(mv.script)box.querySelector('.speak2 .say').textContent=mv.script;
-  if(c.stance)box.querySelector('.stance .sv').textContent=c.stance;
-  if(c.a)box.querySelector('.points').innerHTML=fmtRich(c.a);
-  if(c.flaw)box.querySelector('.flaw').innerHTML='漏洞：'+fmtRich(c.flaw);
+  box.querySelectorAll('.kseg span').forEach(b=>{b.onclick=(e)=>{e.stopPropagation();c._selMove=b.getAttribute('data-move');renderCarousel();};});
+  const q=box.querySelector('.kq');if(q)q.textContent=c.q||'';
+  if(mv.opener){const e=box.querySelector('.ksay.one .body');if(e)e.textContent=mv.opener;}
+  if(mv.script){const e=box.querySelector('.ksay.two .body');if(e)e.textContent=mv.script;}
+  if(c.stance){const e=box.querySelector('.kstance');if(e)e.textContent=c.stance;}
+  if(c.a){const e=box.querySelector('.kpoints');if(e)e.innerHTML=fmtRich(c.a);}
+  if(c.flaw){const e=box.querySelector('.kflawt');if(e)e.innerHTML=fmtRich(c.flaw);}
   box.querySelectorAll('[data-act]').forEach(b=>{
     b.onclick=(e)=>{e.stopPropagation();const a=b.getAttribute('data-act');
       if(a==='copy-opener')copyText(mv.opener||'');
       else if(a==='copy-script')copyText(mv.script||'');
       else if(a==='copy-a')copyText((c.a||'').replace(/\*\*/g,''));
-      else if(a==='regen')openRegen(c.q||c.a||'');};
+      else if(a==='regen')openRegen(c.q||c.a||'');
+      else if(a==='lock'){if(locked.has(c.id))locked.delete(c.id);else locked.add(c.id);renderCarousel();}
+      else if(a==='reftoggle'){const r=box.querySelector('.kref');if(r)r.classList.toggle('collapsed');}
+      else if(a==='from'&&c.for){const u=$('u'+c.for);if(u){u.scrollIntoView({behavior:'smooth',block:'center'});document.querySelectorAll('.utt.hl').forEach(x=>x.classList.remove('hl'));u.classList.add('hl');}}
+    };
   });
-  box.onclick=()=>{
-    if(c.for){const u=$('u'+c.for);if(u){u.scrollIntoView({behavior:'smooth',block:'center'});
-      document.querySelectorAll('.utt.hl').forEach(x=>x.classList.remove('hl'));u.classList.add('hl');}}
-    fetch('/click',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({card_id:c.id})}).catch(()=>{});
-  };
+  box.onclick=()=>{fetch('/click',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({card_id:c.id})}).catch(()=>{});};
 }
 function renderStack(flash){
   const stack=$('cardStack');
-  if(!cards.length){stack.innerHTML=emptyCardHtml();renderChrome();return;}
+  if(!cards.length){stack.innerHTML=emptyCardHtml();wireEmpty();renderChrome();return;}
   const _pe=$('cardBox'), _ps=_pe?_pe.scrollTop:0, _pid=_pe?((cards[+_pe.getAttribute('data-i')]||{}).id):null;
   let h='';
   for(let i=cards.length-1;i>=0;i--){
@@ -957,8 +1049,8 @@ function renderStack(flash){
     if(i===currentIndex){
       h+='<div class="ccard expanded'+(locked.has(c.id)?' locked':'')+'" id="cardBox" data-i="'+i+'">'+buildCardBody(c)+'</div>';
     }else{
-      const tier=(c.tier||'T2');const lk=locked.has(c.id)?'🔒 ':'';
-      h+='<div class="ccard collapsed" data-i="'+i+'"><div class="cchead"><span class="badge '+tier.replace(/[^A-Za-z0-9]/g,'')+'">'+esc(tier)+'</span><span class="cq">'+esc(c.q||'(无问题)')+'</span><span style="color:var(--dim);font-size:11px;flex:none">'+lk+'#'+c.id+'</span></div></div>';
+      const sem=semLabel(c),semc=semClass(c);const lk=locked.has(c.id)?'<span class="klkmini">'+SVG.lock+'</span>':'';const tm=fmt((uttMeta[c.for]&&uttMeta[c.for].t0)||0);
+      h+='<div class="ccard collapsed kmini" data-i="'+i+'"><span class="ktag '+semc+'">'+esc(sem)+'</span><span class="kmq">'+esc(c.q||'(无问题)')+'</span>'+lk+'<span class="kmt">'+tm+'</span></div>';
     }
   }
   stack.innerHTML=h;
@@ -998,6 +1090,7 @@ $('followToggle').onclick=()=>{
   followNewest=!followNewest;
   if(followNewest)goNewest();else renderChrome();
 };
+$('followToggle').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('followToggle').click();}});
 $('lockBtn').onclick=()=>{
   const c=cur();if(!c)return;
   if(locked.has(c.id))locked.delete(c.id);else locked.add(c.id);
@@ -1382,7 +1475,7 @@ $('prepNudgeLink').onclick=()=>{openPanel('pp');loadPrep();loadVaults();};
 async function updateNudge(){
   let empty=true;
   try{const d=await (await fetch('/prep')).json();empty=!(d.topic||d.notes||(d.docs&&d.docs.length));}catch(e){}
-  const show=isRunning&&empty;
+  const show=empty;
   document.body.classList.toggle('has-nudge',show);
   $('nav-pp').classList.toggle('alert-on',empty);
 }
