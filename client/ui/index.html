@@ -158,12 +158,19 @@
   #lockBtn:hover{background:rgba(100,116,139,.18)}
   #lockBtn.on{color:#b45309;background:rgba(217,119,6,.12);border-color:rgba(217,119,6,.45)}
 
-  #cardBox{flex:1;background:var(--panel);border:1px solid rgba(5,150,105,.4);border-radius:14px;padding:14px 16px;
+  #cardBox{flex:none;background:var(--panel);border:1px solid rgba(5,150,105,.4);border-radius:14px;padding:14px 16px;
     overflow-y:auto;box-shadow:0 2px 10px rgba(30,40,60,.06);min-height:0}
   #cardBox.locked{border-color:rgba(217,119,6,.55)}
   #cardBox.flash{animation:flash .8s ease}
   @keyframes flash{from{box-shadow:0 0 0 3px rgba(5,150,105,.45)}to{box-shadow:0 2px 10px rgba(30,40,60,.06)}}
   #cardBox .q{font-size:15px;font-weight:700;line-height:1.5;margin-bottom:12px}
+  #cardStack{display:flex;flex-direction:column;gap:10px}
+  .ccard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 14px;cursor:pointer;flex:none}
+  .ccard.expanded{border-color:rgba(5,150,105,.4);box-shadow:0 2px 10px rgba(30,40,60,.06);cursor:default;padding:0}
+  .ccard.collapsed{opacity:.82}
+  .ccard.collapsed:hover{border-color:rgba(5,150,105,.4);opacity:1}
+  .cchead{display:flex;align-items:center;gap:8px}
+  .cchead .cq{font-weight:600;color:var(--fg);font-size:13px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .moverow{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 8px}
   .movebtn{font-size:12px;padding:3px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--dim);cursor:pointer}
   .movebtn.on{background:rgba(5,150,105,.12);border-color:rgba(5,150,105,.4);color:#065f46;font-weight:700}
@@ -331,26 +338,8 @@
       </div>
       <div id="divider" title="拖动调整左右比例；双击复位"></div>
       <div class="pane" id="bottomPane">
-        <div class="phead"><span class="t">答案建议</span><span>一次一张 · 左右切换</span><span class="cnt" id="cnt-right">0 张</span></div>
-        <div id="carousel">
-          <button class="arrow disabled" id="prevBtn" title="上一张（←）">‹</button>
-          <div id="cardwrap">
-            <div id="cardtop">
-              <span class="badge T2" id="ctTier" style="display:none"></span>
-              <span class="cid" id="ctId"></span>
-              <span id="ctBadges"></span>
-              <span id="dots"></span>
-              <span id="counter"></span>
-              <span id="newBadge" title="跳到最新一张">＋0 新</span>
-              <span class="right">
-                <span class="toggle" id="followToggle" title="开启后，停在最新卡时自动跟随新卡（F）">跟随最新 <span class="sw"></span></span>
-                <button id="lockBtn" title="锁定当前卡：不被合并改写、不被新卡抽走（L）">🔒 锁定</button>
-              </span>
-            </div>
-            <div id="cardBox"><div class="empty">等待问题…<br><span style="font-size:12px">对方提问后，这里会出现「开口句 + 话术」应答卡</span></div></div>
-          </div>
-          <button class="arrow disabled" id="nextBtn" title="下一张（→）">›</button>
-        </div>
+        <div class="phead"><span class="t">答案建议</span><span class="cnt" id="cnt-right">0 张</span><span style="flex:1"></span><span id="newBadge" title="跳到最新一张">＋0 新</span><span class="toggle" id="followToggle" title="开启后自动跟随新卡（F）">跟随最新 <span class="sw"></span></span><button id="lockBtn" title="锁定当前卡：不被新卡抽走（L）">🔒 锁定</button></div>
+        <div id="cardStack" class="scroll"><div class="empty">等待问题…<br><span style="font-size:12px">对方提问后，这里会出现「开口句 + 话术」应答卡</span></div></div>
       </div>
     </div>
   </div>
@@ -838,34 +827,11 @@ function cur(){return cards[currentIndex]||null;}
 function renderChrome(){
   const c=cur(), n=cards.length;
   $('cnt-right').textContent=n+' 张';
-  const tier=$('ctTier');
-  if(c){tier.style.display='';tier.className='badge '+((c.tier||'T2').replace(/[^A-Za-z0-9]/g,''));tier.textContent=c.tier||'T2';}
-  else tier.style.display='none';
-  $('ctId').textContent=c?('#'+c.id):'';
-  let bh='';
-  if(c){
-    if(locked.has(c.id))bh+='<span class="badge lock">🔒 已锁定</span> ';
-    if(c.merged)bh+='<span class="badge merged">已合并</span> ';
-    if(c.regenerated)bh+='<span class="badge regen">重答</span> ';
-  }
-  $('ctBadges').innerHTML=bh;
-  const dots=$('dots');dots.innerHTML='';
-  for(let i=0;i<n;i++){
-    const b=document.createElement('button');b.className='dotc'+(i===currentIndex?' on':'');
-    b.title='第 '+(i+1)+' 张';b.onclick=()=>goTo(i);dots.appendChild(b);
-  }
-  if(n>1){const on=dots.children[currentIndex];if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});}
-  $('counter').textContent=n?((currentIndex+1)+' / '+n):'';
-  const nb=$('newBadge');
-  nb.textContent='＋'+unseen+' 新';nb.classList.toggle('show',unseen>0);
-  $('prevBtn').classList.toggle('disabled',currentIndex<=0);
-  $('nextBtn').classList.toggle('disabled',currentIndex>=n-1);
+  const nb=$('newBadge');nb.textContent='＋'+unseen+' 新';nb.classList.toggle('show',unseen>0);
   $('followToggle').classList.toggle('off',!followNewest);
-  const lb=$('lockBtn');
-  lb.disabled=!c;
+  const lb=$('lockBtn');lb.disabled=!c;
   if(c){const lk=locked.has(c.id);lb.classList.toggle('on',lk);lb.textContent=lk?'🔓 解锁':'🔒 锁定';}
   else lb.textContent='🔒 锁定';
-  cardBox.classList.toggle('locked',!!c&&locked.has(c.id));
 }
 function emptyCardHtml(){
   const tail=backendOnline
@@ -878,19 +844,14 @@ function moveVariant(c,move){
   const a=(c.alts||[]).find(x=>x.move===move);
   return a?{opener:a.opener||'',script:a.script||''}:{opener:c.opener||'',script:c.script||''};
 }
-function renderCard(){
-  const c=cur();
-  if(!c){
-    cardBox.innerHTML=emptyCardHtml();
-    return;
-  }
+function buildCardBody(c){
   let h=`<div class="q"></div>`;
   const selMove=c._selMove||c.move||'';
   const mv=moveVariant(c,selMove);
   const moves=[];if(c.move)moves.push(c.move);(c.alts||[]).forEach(a=>{if(a.move&&!moves.includes(a.move))moves.push(a.move);});
   if(moves.length>1){h+='<div class="moverow">'+moves.map(m=>'<button class="movebtn'+(m===selMove?' on':'')+'" data-move="'+esc(m)+'">'+esc(m)+(m===c.move?' ★':'')+'</button>').join('')+'</div>';}
-  if(mv.opener)h+=`<div class="opener"><span class="lab">开口句<br>念①</span><span class="say"></span><button class="copy" data-act="copy-opener" title="复制（文字沟通/会后整理时用）">⧉</button></div>`;
-  if(mv.script)h+=`<div class="speak2"><span class="lab">话术<br>接着念②</span><span class="say"></span><button class="copy" data-act="copy-script" title="复制（文字沟通/会后整理时用）">⧉</button></div>`;
+  if(mv.opener)h+=`<div class="opener"><span class="lab">开口句<br>念①</span><span class="say"></span><button class="copy" data-act="copy-opener" title="复制">⧉</button></div>`;
+  if(mv.script)h+=`<div class="speak2"><span class="lab">话术<br>接着念②</span><span class="say"></span><button class="copy" data-act="copy-script" title="复制">⧉</button></div>`;
   if(c.stance||c.a||c.flaw)h+=`<div class="refdiv">以下供参考 · 不用照念</div>`;
   if(c.stance)h+=`<div class="stance"><span class="k">判断</span><span class="sv"></span></div>`;
   if(c.a)h+=`<div class="points"></div>`;
@@ -903,43 +864,58 @@ function renderCard(){
   if(c.inferred)h+=`<div class="src" style="color:#7e22ce">结合你的回答推断出的问题（直接说原话更准）</div>`;
   if(c.owner_src)h+=`<div class="src" style="color:#b45309">提问人：${esc(c.owner)}（${esc(c.owner_src)}，可能误判）</div>`;
   if(c._mine)h+=`<div class="src mine">你实际说：${esc(c._mine)}</div>`;
-  h+=`<div class="cbar"><button class="cbtn" data-act="copy-a" title="复制答案（文字沟通/会后整理时用）">⧉</button><button class="cbtn" data-act="regen" title="针对这个问题重新回答">↻</button><span class="lat">首字 ${Math.round(c.ttfc_ms||0)}ms · 共 ${Math.round(c.total_ms||0)}ms</span></div>`;
-  cardBox.innerHTML=h;
-  cardBox.querySelectorAll('.movebtn').forEach(b=>{b.onclick=(e)=>{e.stopPropagation();c._selMove=b.getAttribute('data-move');renderCard();};});
-  cardBox.querySelector('.q').textContent=c.q||'';
-  if(mv.opener)cardBox.querySelector('.opener .say').textContent=mv.opener;
-  if(mv.script)cardBox.querySelector('.speak2 .say').textContent=mv.script;
-  if(c.stance)cardBox.querySelector('.stance .sv').textContent=c.stance;
-  if(c.a)cardBox.querySelector('.points').innerHTML=fmtRich(c.a);
-  if(c.flaw)cardBox.querySelector('.flaw').innerHTML='漏洞：'+fmtRich(c.flaw);
-  cardBox.querySelectorAll('[data-act]').forEach(b=>{
-    b.onclick=(e)=>{e.stopPropagation();
-      const a=b.getAttribute('data-act');
+  h+=`<div class="cbar"><button class="cbtn" data-act="copy-a" title="复制答案">⧉</button><button class="cbtn" data-act="regen" title="重新回答">↻</button><span class="lat">首字 ${Math.round(c.ttfc_ms||0)}ms · 共 ${Math.round(c.total_ms||0)}ms</span></div>`;
+  return h;
+}
+function wireExpanded(c){
+  const box=$('cardBox');if(!box)return;
+  const selMove=c._selMove||c.move||'';const mv=moveVariant(c,selMove);
+  box.querySelectorAll('.movebtn').forEach(b=>{b.onclick=(e)=>{e.stopPropagation();c._selMove=b.getAttribute('data-move');renderCarousel();};});
+  box.querySelector('.q').textContent=c.q||'';
+  if(mv.opener)box.querySelector('.opener .say').textContent=mv.opener;
+  if(mv.script)box.querySelector('.speak2 .say').textContent=mv.script;
+  if(c.stance)box.querySelector('.stance .sv').textContent=c.stance;
+  if(c.a)box.querySelector('.points').innerHTML=fmtRich(c.a);
+  if(c.flaw)box.querySelector('.flaw').innerHTML='漏洞：'+fmtRich(c.flaw);
+  box.querySelectorAll('[data-act]').forEach(b=>{
+    b.onclick=(e)=>{e.stopPropagation();const a=b.getAttribute('data-act');
       if(a==='copy-opener')copyText(mv.opener||'');
       else if(a==='copy-script')copyText(mv.script||'');
       else if(a==='copy-a')copyText((c.a||'').replace(/\*\*/g,''));
-      else if(a==='regen')openRegen(c.q||c.a||'');
-    };
+      else if(a==='regen')openRegen(c.q||c.a||'');};
   });
-  cardBox.onclick=()=>{
-    if(c.for){
-      const u=$('u'+c.for);
-      if(u){u.scrollIntoView({behavior:'smooth',block:'center'});
-        document.querySelectorAll('.utt.hl').forEach(x=>x.classList.remove('hl'));u.classList.add('hl');}
-    }
+  box.onclick=()=>{
+    if(c.for){const u=$('u'+c.for);if(u){u.scrollIntoView({behavior:'smooth',block:'center'});
+      document.querySelectorAll('.utt.hl').forEach(x=>x.classList.remove('hl'));u.classList.add('hl');}}
     fetch('/click',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({card_id:c.id})}).catch(()=>{});
   };
 }
-function renderCarousel(flash){
-  renderChrome();renderCard();
-  if(flash){cardBox.classList.remove('flash');void cardBox.offsetWidth;cardBox.classList.add('flash');
-    setTimeout(()=>cardBox.classList.remove('flash'),900);}
+function renderStack(flash){
+  const stack=$('cardStack');
+  if(!cards.length){stack.innerHTML=emptyCardHtml();renderChrome();return;}
+  let h='';
+  for(let i=cards.length-1;i>=0;i--){
+    const c=cards[i];
+    if(i===currentIndex){
+      h+='<div class="ccard expanded'+(locked.has(c.id)?' locked':'')+'" id="cardBox" data-i="'+i+'">'+buildCardBody(c)+'</div>';
+    }else{
+      const tier=(c.tier||'T2');const lk=locked.has(c.id)?'🔒 ':'';
+      h+='<div class="ccard collapsed" data-i="'+i+'"><div class="cchead"><span class="badge '+tier.replace(/[^A-Za-z0-9]/g,'')+'">'+esc(tier)+'</span><span class="cq">'+esc(c.q||'(无问题)')+'</span><span style="color:var(--dim);font-size:11px;flex:none">'+lk+'#'+c.id+'</span></div></div>';
+    }
+  }
+  stack.innerHTML=h;
+  const c=cur();if(c)wireExpanded(c);
+  stack.querySelectorAll('.ccard.collapsed').forEach(el=>{el.onclick=()=>goTo(+el.getAttribute('data-i'));});
+  renderChrome();
+  if(flash){const exp=$('cardBox');if(exp){exp.classList.add('flash');setTimeout(()=>exp.classList.remove('flash'),900);}}
 }
+function renderCarousel(flash){renderStack(flash);}
 function goTo(i){
   if(!cards.length)return;
   currentIndex=Math.max(0,Math.min(cards.length-1,i));
   if(currentIndex===cards.length-1)unseen=0;
   renderCarousel();
+  const exp=$('cardBox');if(exp)exp.scrollIntoView({block:'nearest',behavior:'smooth'});
 }
 function goNewest(){goTo(cards.length-1);}
 function addCard(ev){
@@ -957,8 +933,6 @@ function updateCard(ev){
   cards[idx]=ev;
   if(idx===currentIndex)renderCarousel(true);
 }
-$('prevBtn').onclick=()=>goTo(currentIndex-1);
-$('nextBtn').onclick=()=>goTo(currentIndex+1);
 $('newBadge').onclick=goNewest;
 $('followToggle').onclick=()=>{
   followNewest=!followNewest;
@@ -1555,7 +1529,7 @@ function handle(ev){
     case 'card_update':updateCard(ev);break;
     case 'mine':{
       const c=cards.find(x=>x.id===ev.card_id);
-      if(c){c._mine=ev.text;if(cards[currentIndex]===c)renderCard();}
+      if(c){c._mine=ev.text;if(cards[currentIndex]===c)renderCarousel();}
       break;
     }
     case 'corrected':toast('已按你的更正重新出卡：'+ev.text);break;
@@ -1598,8 +1572,8 @@ document.addEventListener('keydown',e=>{
     e.preventDefault();$('mainbtn').click();return;
   }
   if(anyPanelOpen())return;
-  if(e.key==='ArrowLeft'){e.preventDefault();goTo(currentIndex-1);}
-  else if(e.key==='ArrowRight'){e.preventDefault();goTo(currentIndex+1);}
+  if(e.key==='ArrowUp'||e.key==='ArrowLeft'){e.preventDefault();goTo(currentIndex+1);}
+  else if(e.key==='ArrowDown'||e.key==='ArrowRight'){e.preventDefault();goTo(currentIndex-1);}
   else if(e.key==='l'||e.key==='L')$('lockBtn').click();
   else if(e.key==='f'||e.key==='F')$('followToggle').click();
 });
@@ -1613,9 +1587,9 @@ loadVoices();loadVPs();updateNudge();renderCarousel();
   else if(h==='setup'){openPanel('setup');loadSetup();loadPeople();}
 })();
 const es=new EventSource('/events');
-es.onopen=()=>{backendOnline=true;setStatusUI(lastState);if(!cards.length)renderCard();};
+es.onopen=()=>{backendOnline=true;setStatusUI(lastState);if(!cards.length)renderCarousel();};
 es.onmessage=e=>handle(JSON.parse(e.data));
-es.onerror=()=>{backendOnline=false;statusEl.className='live offline';statusText.textContent='重连中…';if(!cards.length)renderCard();};
+es.onerror=()=>{backendOnline=false;statusEl.className='live offline';statusText.textContent='重连中…';if(!cards.length)renderCarousel();};
 
 // 测试钩子（原型验收用：可注入合成事件驱动轮播/转写）
 window.__wt={handle,addCard,updateCard,goTo,goNewest,openPanel,closePanels,toggleSide,setStatusUI,locked,get nLeft(){return nLeft},
