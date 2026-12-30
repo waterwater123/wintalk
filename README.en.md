@@ -8,9 +8,13 @@ The name, in one line: **win the conversation**.
 
 ## Interface
 
-**Live demo**: the transcript grows in real time → answer cards pop up (opener / script ready to read aloud; stance / points / flaw for reference).
+**The second you get put on the spot, it takes the other side's words apart and hands you an answer you can read aloud.**
+
+38-second live capture: the other side pushes back → answer cards pop up (① an opener to read aloud, ② a script to keep going; stance / points / flaw tucked under "for reference").
 
 ![demo](docs/assets/demo.gif)
+
+▶ [Full demo video with audio (38s)](https://github.com/waterwater123/wintalk/releases/download/v1.1.1/wintalk-demo-en.mp4)
 
 | Transcript stream (left) · who said what | Answer cards (right) · suggested answers and gaps |
 |---|---|
