@@ -534,6 +534,7 @@
     <div class="prt">后端连接</div>
     <div class="setrow"><div class="grow">Python 核心<div class="desc">prototype/ · python -m wintalk.cli --source capture</div></div><span class="pill" id="backendPill">127.0.0.1:8765</span></div>
     <div class="setrow"><div class="grow">数据目录<div class="desc">声纹 / 术语 / 会前准备 / 录音，全部本机</div></div><span class="pill">~/.wintalk</span></div>
+    <div style="font-size:11px;color:var(--dim);margin-top:6px;line-height:1.6">「启动/重启后端」管的是<b>服务进程</b>；顶部「已停止/进行中」是<b>会议状态</b>——后端起来后，点右上「开始会议」才开始录音出卡。</div>
     <div class="prow" style="margin-top:8px;flex-wrap:wrap"><button class="pbtn" id="beRefresh">刷新连接</button><button class="pbtn" id="beStart">启动后端</button><button class="pbtn" id="beRestart">重启后端</button><span id="beStatus" style="font-size:12px;color:var(--dim);margin-left:6px"></span></div>
   </div>
   <div class="hintbox">WinTalk 客户端原型 · 表现层包壳（Tauri）。采集仅 macOS；核心跨平台。回答语言设置 / 屏幕识别见 ROADMAP。</div>
@@ -983,9 +984,22 @@ $('setupclose').onclick=closePanels;(()=>{const e=$('settingsclose');if(e)e.oncl
 // 面板顶部 ✕（统一关闭位置）
 PANELS.forEach(id=>{const p=$(id);if(p&&!p.querySelector('.panel-close')){const b=document.createElement('button');b.className='panel-close';b.textContent='✕';b.title='关闭（Esc）';b.onclick=closePanels;p.insertBefore(b,p.firstChild);}});
 // 后端控制（经客户端代理 /__client/backend；web 直连时不可用）
-$('beRefresh').onclick=()=>location.reload();
-$('beStart').onclick=async()=>{$('beStatus').textContent='启动中…';try{const r=await (await fetch('/__client/backend?action=start')).json();$('beStatus').textContent=r.msg||r.error||'';setTimeout(()=>location.reload(),3000);}catch(e){$('beStatus').textContent='仅客户端可用';}};
-$('beRestart').onclick=async()=>{$('beStatus').textContent='重启中…（约5秒后自动重连）';try{const r=await (await fetch('/__client/backend?action=restart')).json();$('beStatus').textContent=r.msg||r.error||'';setTimeout(()=>location.reload(),5000);}catch(e){$('beStatus').textContent='仅客户端可用';}};
+async function checkBackend(){
+  const pill=$('backendPill');if(!pill)return null;
+  try{const r=await (await fetch('/__client/backend?action=status')).json();
+    if(r.running){pill.textContent='● 后端运行中';pill.style.color='#15803d';}
+    else{pill.textContent='○ 后端未启动';pill.style.color='#b45309';}
+    return r.running;
+  }catch(e){pill.textContent='127.0.0.1:8765';pill.style.color='';return null;}
+}
+async function waitBackend(secs){
+  for(let i=0;i<secs;i++){await new Promise(r=>setTimeout(r,1000));const up=await checkBackend();
+    if(up){$('beStatus').textContent='✓ 后端已运行（会议仍需点「开始会议」）';connectSSE();return true;}}
+  $('beStatus').textContent='未能确认启动，看终端日志';return false;
+}
+$('beRefresh').onclick=()=>{connectSSE();checkBackend();$('beStatus').textContent='已重连';};
+$('beStart').onclick=async()=>{$('beStatus').textContent='启动中…';try{const r=await (await fetch('/__client/backend?action=start')).json();$('beStatus').textContent=r.msg||r.error||'';waitBackend(15);}catch(e){$('beStatus').textContent='仅客户端可用';}};
+$('beRestart').onclick=async()=>{$('beStatus').textContent='重启中…';try{const r=await (await fetch('/__client/backend?action=restart')).json();$('beStatus').textContent=r.msg||r.error||'';waitBackend(20);}catch(e){$('beStatus').textContent='仅客户端可用';}};
 $('rgcancel').onclick=closePanels;$('vnscancel').onclick=closePanels;
 $('drawerclose').onclick=()=>$('drawer').style.display='none';
 
@@ -1355,6 +1369,7 @@ function handleLevel(ev){
 
 // ---- 设置 ----
 async function loadSettings(){
+  checkBackend();
   try{
     const d=await (await fetch('/state')).json();
     $('modeDual').classList.toggle('primary',d.mode!=='single');
@@ -1596,10 +1611,15 @@ loadVoices();loadVPs();updateNudge();renderCarousel();
   else if(h==='terms'){openPanel('tf');loadTerms();}
   else if(h==='setup'){openPanel('setup');loadSetup();loadPeople();}
 })();
-const es=new EventSource('/events');
-es.onopen=()=>{backendOnline=true;setStatusUI(lastState);if(!cards.length)renderCarousel();};
-es.onmessage=e=>handle(JSON.parse(e.data));
-es.onerror=()=>{backendOnline=false;statusEl.className='live offline';statusText.textContent='重连中…';if(!cards.length)renderCarousel();};
+let es=null;
+function connectSSE(){
+  if(es){try{es.close();}catch(e){}}
+  es=new EventSource('/events');
+  es.onopen=()=>{backendOnline=true;setStatusUI(lastState);if(!cards.length)renderCarousel();if(typeof checkBackend==='function')checkBackend();};
+  es.onmessage=e=>handle(JSON.parse(e.data));
+  es.onerror=()=>{backendOnline=false;statusEl.className='live offline';statusText.textContent='重连中…';if(!cards.length)renderCarousel();};
+}
+connectSSE();
 
 // 测试钩子（原型验收用：可注入合成事件驱动轮播/转写）
 window.__wt={handle,addCard,updateCard,goTo,goNewest,openPanel,closePanels,toggleSide,setStatusUI,locked,get nLeft(){return nLeft},
