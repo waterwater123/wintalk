@@ -72,9 +72,9 @@
   #sideShow:hover{color:var(--accent);border-color:rgba(5,150,105,.4)}
 
   /* 主区上下分屏 */
-  #main{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
-  .pane{min-height:0;display:flex;flex-direction:column}
-  #topPane{flex:0 0 var(--top-split);border-bottom:1px solid var(--line)}
+  #main{flex:1;display:flex;flex-direction:row;min-width:0;position:relative}
+  .pane{min-height:0;min-width:0;display:flex;flex-direction:column}
+  #topPane{flex:0 0 var(--top-split);border-right:1px solid var(--line)}
   #bottomPane{flex:1}
   .phead{height:38px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line);
     font-size:12px;color:var(--dim);flex:none;background:var(--panel)}
@@ -82,12 +82,12 @@
   .phead .cnt{margin-left:auto;font-variant-numeric:tabular-nums}
   .scroll{flex:1;overflow-y:auto;padding:10px 16px}
 
-  /* 分隔条：上下拖，双击复位 */
-  #divider{height:8px;cursor:row-resize;background:transparent;position:relative;flex:none;z-index:5}
-  #divider::after{content:"";position:absolute;left:50%;top:2.5px;transform:translateX(-50%);width:46px;height:3px;
+  /* 分隔条：左右拖，双击复位（布局A：转写左/卡片右，各占全高） */
+  #divider{width:8px;cursor:col-resize;background:transparent;position:relative;flex:none;z-index:5}
+  #divider::after{content:"";position:absolute;top:50%;left:2.5px;transform:translateY(-50%);height:46px;width:3px;
     border-radius:3px;background:#cbd2dc;transition:background .15s}
   #divider:hover::after,body.dragging #divider::after{background:var(--accent)}
-  body.dragging{cursor:row-resize;user-select:none}
+  body.dragging{cursor:col-resize;user-select:none}
   body.dragging .pane{pointer-events:none}
 
   /* ===== 转写流 ===== */
@@ -316,6 +316,7 @@
     <div id="side">
       <button class="nav" id="nav-vp" title="我的声纹 / 常用的人"><span class="ic">🎙</span>声纹</button>
       <button class="nav" id="nav-pp" title="会前准备：主题 / 材料 / 知识库"><span class="ic">📋</span>准备</button>
+      <button class="nav" id="nav-comm" title="沟通排期：提前建多场，各自准备"><span class="ic">🗓</span>排期</button>
       <button class="nav" id="nav-tf" title="术语表（热词）"><span class="ic">🔤</span>术语</button>
       <button class="nav" id="nav-setup" title="设置状态总览 + 声音自检"><span class="ic">✅</span>状态</button>
       <div class="sp"></div>
@@ -328,7 +329,7 @@
         <div class="phead"><span class="t">对话内容</span><span>谁说了什么</span><span class="cnt" id="cnt-left">0 条</span></div>
         <div class="scroll" id="left"><div class="empty">等待语音…<br><span style="font-size:12px">点右上角「开始会议」，或先按 <kbd>空格</kbd></span></div></div>
       </div>
-      <div id="divider" title="拖动调整上下比例；双击复位"></div>
+      <div id="divider" title="拖动调整左右比例；双击复位"></div>
       <div class="pane" id="bottomPane">
         <div class="phead"><span class="t">答案建议</span><span>一次一张 · 左右切换</span><span class="cnt" id="cnt-right">0 张</span></div>
         <div id="carousel">
@@ -423,6 +424,11 @@
     <textarea id="ppgoal" rows="2" placeholder="例：守住价格但别撕破脸 / 搞清他到底知道多少 / 让对方接受方案 / 建立信任"></textarea>
   </div>
   <div class="sect">
+    <div class="prt">我的角色 / 边界（决定该不该接、用什么方向）</div>
+    <input id="pprole" placeholder="角色：对齐方 / 防守方 / 谈判方…" style="width:100%;margin-bottom:6px">
+    <textarea id="ppboundary" rows="2" placeholder="边界：如「对方负责的项目，我只对齐不评价」"></textarea>
+  </div>
+  <div class="sect">
     <div class="prt">背景材料（粘贴 或 上传 .md/.txt/.csv/.json）</div>
     <textarea id="ppnotes" rows="4" placeholder="粘贴简历 / 报价 / 合同条款 / 项目背景…"></textarea>
     <div class="prow">
@@ -446,6 +452,26 @@
       <button class="pbtn" id="ppTermsLink" style="margin-top:6px">🔤 打开术语表</button></div>
   </div>
   <div class="ok" id="ppok"></div>
+</div>
+
+<!-- 沟通排期 -->
+<div class="panel" id="comm">
+  <h3>沟通排期</h3>
+  <div class="sub">提前建多场沟通，各自准备；开会选一条加载。可「增加下一场」继承上下文。长期记忆存 Obsidian「沟通记忆/」。</div>
+  <div class="sect">
+    <div class="prt">新建 / 编辑沟通</div>
+    <input id="cmTitle" placeholder="标题：如 技术债范围对齐" style="width:100%;margin-bottom:6px">
+    <input id="cmTime" placeholder="时间：2026-12-30 15:00" style="width:100%;margin-bottom:6px">
+    <input id="cmGoal" placeholder="本场目标：问清范围与P1优先级" style="width:100%;margin-bottom:6px">
+    <input id="cmRole" placeholder="我的角色：对齐方 / 防守方 / 谈判方" style="width:100%;margin-bottom:6px">
+    <textarea id="cmBoundary" rows="2" placeholder="边界：对方负责的项目，只对齐不评价"></textarea>
+    <div class="prow" style="margin-top:6px"><button class="pbtn primary" id="cmSave">保存沟通</button><button class="pbtn" id="cmNew">清空新建</button></div>
+  </div>
+  <div class="sect">
+    <div class="prt">排期列表（点「选用」开会加载；「下一场」继承）</div>
+    <div id="cmList" class="plist"></div>
+  </div>
+  <div class="ok" id="cmOk"></div>
 </div>
 
 <!-- 术语表 -->
@@ -602,8 +628,8 @@ function fallbackCopy(t){
 }
 
 // ===== 面板开关 =====
-const PANELS=['vp','pp','tf','setup','settings','rg','vns'];
-const NAV_FOR={vp:'nav-vp',pp:'nav-pp',tf:'nav-tf',setup:'nav-setup',settings:'nav-settings'};
+const PANELS=['vp','pp','tf','setup','settings','rg','vns','comm'];
+const NAV_FOR={vp:'nav-vp',pp:'nav-pp',tf:'nav-tf',setup:'nav-setup',settings:'nav-settings',comm:'nav-comm'};
 let openPanelId=null;
 function openPanel(id){
   openPanelId=id;
@@ -944,7 +970,7 @@ $('lockBtn').onclick=()=>{
   renderCarousel();
 };
 
-// ===== 分隔条：上下拖拽（限位 22%–78%，双击复位 52%，记忆比例） =====
+// ===== 分隔条：左右拖拽（布局A，限位 22%–78%，双击复位 52%，记忆比例） =====
 (()=>{
   const sp=$('divider'), main=$('main');
   const setSplit=(p)=>{p=Math.max(22,Math.min(78,p));
@@ -956,7 +982,7 @@ $('lockBtn').onclick=()=>{
     document.body.classList.add('dragging');e.preventDefault();});
   sp.addEventListener('pointermove',e=>{if(!dragging)return;
     const r=main.getBoundingClientRect();
-    setSplit((e.clientY-r.top)/r.height*100);});
+    setSplit((e.clientX-r.left)/r.width*100);});
   const end=()=>{if(dragging){dragging=false;document.body.classList.remove('dragging');}};
   sp.addEventListener('pointerup',end);sp.addEventListener('pointercancel',end);
   sp.addEventListener('dblclick',()=>setSplit(52));
@@ -1085,6 +1111,8 @@ async function loadPrep(){
     const d=await (await fetch('/prep')).json();
     if(document.activeElement!==$('pptopic'))$('pptopic').value=d.topic||'';
     if(document.activeElement!==$('ppgoal'))$('ppgoal').value=d.goal||'';
+    if(document.activeElement!==$('pprole'))$('pprole').value=d.role||'';
+    if(document.activeElement!==$('ppboundary'))$('ppboundary').value=d.boundary||'';
     if(document.activeElement!==$('ppnotes'))$('ppnotes').value=d.notes||'';
     $('ppvault').value=d.vault||'';
     const vs=d.vault_status||{};
@@ -1122,9 +1150,37 @@ async function loadVaults(){
     if(!(d.vaults||[]).length)box.innerHTML='<span style="color:var(--dim);font-size:12px">未发现 Obsidian 库，可手动填路径</span>';
   }catch(e){}
 }
+$('nav-comm').onclick=()=>{togglePanel('comm');if(openPanelId==='comm')loadComms();};
+let cmEditId=null;
+async function loadComms(){
+  try{
+    const d=await (await fetch('/comms')).json();const box=$('cmList');box.innerHTML='';
+    (d.comms||[]).forEach(c=>{
+      const div=document.createElement('div');div.className='pitem';
+      const sp=document.createElement('span');sp.className='grow';
+      sp.innerHTML='<b>'+esc(c.title||'(无标题)')+'</b>'+(c.id===d.active?' ·当前':'')+'<div style="font-size:11px;color:var(--dim)">'+esc(c.scheduled_at||'')+' · '+esc(c.goal||'')+' · '+esc(c.role||'')+'</div>';
+      const mk=(t,fn)=>{const b=document.createElement('button');b.className='pbtn';b.style.padding='1px 8px';b.textContent=t;b.onclick=fn;return b;};
+      div.appendChild(sp);
+      div.appendChild(mk('选用',async()=>{await post2('/comms/select',{id:c.id});toast('已选用：'+(c.title||''));loadComms();loadPrep();}));
+      div.appendChild(mk('下一场',async()=>{const r=await post2('/comms/next',{parent_id:c.id});if(r.ok){toast('已建下一场（继承上下文）');loadComms();}}));
+      div.appendChild(mk('编辑',()=>{cmEditId=c.id;$('cmTitle').value=c.title||'';$('cmTime').value=c.scheduled_at||'';$('cmGoal').value=c.goal||'';$('cmRole').value=c.role||'';$('cmBoundary').value=c.boundary||'';}));
+      div.appendChild(mk('删',async()=>{await post2('/comms/delete',{id:c.id});loadComms();}));
+      box.appendChild(div);
+    });
+    if(!(d.comms||[]).length)box.innerHTML='<div style="color:var(--dim);font-size:12px">（暂无排期，先新建）</div>';
+  }catch(e){}
+}
+$('cmSave').onclick=async()=>{
+  const comm={title:$('cmTitle').value,scheduled_at:$('cmTime').value,goal:$('cmGoal').value,role:$('cmRole').value,boundary:$('cmBoundary').value};
+  if(cmEditId)comm.id=cmEditId;
+  const r=await post2('/comms/save',{comm});if(r.ok){cmEditId=r.comm.id;toast('已保存沟通');loadComms();}
+};
+$('cmNew').onclick=()=>{cmEditId=null;['cmTitle','cmTime','cmGoal','cmRole','cmBoundary'].forEach(i=>$(i).value='');};
 $('ppsave').onclick=()=>press($('ppsave'),async()=>{
   await post2('/prep/topic',{topic:$('pptopic').value});
       await post2('/prep/goal',{goal:$('ppgoal').value});
+      await post2('/prep/role',{role:$('pprole').value});
+      await post2('/prep/boundary',{boundary:$('ppboundary').value});
   await post2('/prep/notes',{text:$('ppnotes').value});
   await post2('/prep/vault/set',{path:$('ppvault').value});
   $('ppok').textContent='已保存。开会前点「开始会议」即可生效。';
@@ -1140,6 +1196,8 @@ function ppAutoSave(){
     try{
       await post2('/prep/topic',{topic:$('pptopic').value});
       await post2('/prep/goal',{goal:$('ppgoal').value});
+      await post2('/prep/role',{role:$('pprole').value});
+      await post2('/prep/boundary',{boundary:$('ppboundary').value});
       await post2('/prep/notes',{text:$('ppnotes').value});
       await post2('/prep/vault/set',{path:$('ppvault').value});
       $('ppok').textContent='✓ 已自动保存 '+new Date().toLocaleTimeString('zh-CN',{hour12:false});

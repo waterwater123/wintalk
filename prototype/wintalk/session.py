@@ -400,6 +400,20 @@ class Session:
                     rec_path = str(rec.dir)
             except Exception as e:
                 self.alert("error", "record_stop_failed", f"录音保存失败：{e}")
+        # 长期记忆：会后蒸馏摘要写入 Obsidian 专用文件夹（仅当选了排期沟通+设了vault）
+        try:
+            cm = getattr(self, "comms", None); pr = self.prep
+            if cm and pr and pr.comm_id and pr.vault and self.enable_llm and lines:
+                summ = llm.make_summary(lines, self.api_key)
+                comm = cm.get(pr.comm_id)
+                if comm:
+                    cm.write_memory(pr.vault, comm, {
+                        "decisions": summ.get("minutes", []),
+                        "open_items": (summ.get("pending", []) or []) + (summ.get("todos", []) or []),
+                        "owners": [], "counterpart_stance": ""})
+                    self.hub.publish({"type": "memory_saved", "thread": comm.get("thread_id")})
+        except Exception as e:
+            self.alert("warn", "memory_save_failed", f"记忆保存失败：{e}")
         self.hub.publish({"type": "stopped", "summary": summary, "stats": stats,
                           "recording": rec_path})
         self._set_state("stopped")

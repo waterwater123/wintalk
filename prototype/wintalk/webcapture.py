@@ -15,6 +15,7 @@ from .session import Session
 from .prep import Prep, default_dir
 from .terms import TermStore
 from .speaker import KnownVoices
+from .comms import CommStore
 from .voiceprint import Voiceprint
 from http.server import ThreadingHTTPServer
 
@@ -110,6 +111,7 @@ def main():
     session = Session(hub, api_key, out_dir, enable_llm=not args.no_llm, voiceprint=vp)
     session.terms = terms; session.prep = prep
     session.known = KnownVoices(store_dir / "voices.json")
+    session.comms = CommStore(store_dir)
     final_rec = build_final_recognizer(models)
     vad_model = models / "silero_vad_v5.onnx"
     if final_rec is None:

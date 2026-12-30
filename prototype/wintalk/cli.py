@@ -29,6 +29,7 @@ from .prep import Prep, default_dir
 from .recorder import Recorder
 from .speaker import KnownVoices
 from .terms import TermStore
+from .comms import CommStore
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -133,6 +134,7 @@ def main():
     session.terms = terms
     session.prep = prep
     session.known = KnownVoices(store_dir / "voices.json")   # 已命名的声音（本机）
+    session.comms = CommStore(store_dir)   # 沟通排期 + 线程记忆
     rec = build_recognizer(models)
     final_rec = None if args.no_final_asr else build_final_recognizer(models)
     if final_rec is not None:

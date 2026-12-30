@@ -114,6 +114,11 @@ def make_handler(hub: Hub, session, stop_flag):
                 self._json({
                     "topic": pr.topic if pr else "",
                     "goal": pr.goal if pr else "",
+                    "role": pr.role if pr else "",
+                    "boundary": pr.boundary if pr else "",
+                    "thread_id": pr.thread_id if pr else "",
+                    "comm_id": pr.comm_id if pr else "",
+                    "memory": (pr.memory[:600] if pr else ""),
                     "notes": pr.notes if pr else "",
                     "docs": [{"source": d["source"], "added": d.get("added", ""),
                               "size": len(d["text"])} for d in (pr.docs if pr else [])],
@@ -128,6 +133,10 @@ def make_handler(hub: Hub, session, stop_flag):
                 return
             if self.path == "/transcript":
                 self._json({"utterances": session.history})
+                return
+            if self.path == "/comms":
+                cm = getattr(session, "comms", None)
+                self._json({"comms": cm.list() if cm else [], "active": session.prep.comm_id if session.prep else ""})
                 return
             if self.path == "/cards":
                 self._json({"cards": session.metrics.cards if session.metrics else []})
@@ -193,6 +202,38 @@ def make_handler(hub: Hub, session, stop_flag):
                 if pr:
                     pr.set_goal(body.get("goal") or "")
                 self._json({"ok": True})
+                return
+            if self.path == "/prep/role":
+                if session.prep: session.prep.set_role(body.get("role") or "")
+                self._json({"ok": True})
+                return
+            if self.path == "/prep/boundary":
+                if session.prep: session.prep.set_boundary(body.get("boundary") or "")
+                self._json({"ok": True})
+                return
+            if self.path == "/comms/save":
+                cm = getattr(session, "comms", None)
+                comm = cm.upsert(body.get("comm") or body) if cm else None
+                self._json({"ok": bool(comm), "comm": comm})
+                return
+            if self.path == "/comms/delete":
+                cm = getattr(session, "comms", None)
+                self._json({"ok": cm.delete(body.get("id")) if cm else False})
+                return
+            if self.path == "/comms/select":
+                cm = getattr(session, "comms", None); pr = session.prep
+                comm = cm.get(body.get("id")) if cm else None
+                if comm and pr:
+                    mem = cm.read_memory(pr.vault, comm.get("thread_id", ""))
+                    pr.load_comm(comm, mem)
+                    self._json({"ok": True, "comm": comm, "memory": mem})
+                else:
+                    self._json({"ok": False, "error": "沟通不存在"})
+                return
+            if self.path == "/comms/next":
+                cm = getattr(session, "comms", None)
+                child = cm.next_comm(body.get("parent_id"), body.get("title"), body.get("scheduled_at")) if cm else None
+                self._json({"ok": bool(child), "comm": child})
                 return
             if self.path == "/prep/notes":
                 pr = session.prep

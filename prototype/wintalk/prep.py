@@ -81,6 +81,11 @@ class Prep:
         self.terms = terms
         self.topic = ""
         self.goal = ""             # 本场目标：我想要什么（决定建议方向）
+        self.role = ""             # 我的角色（对齐方/防守方/谈判方…）
+        self.boundary = ""         # 边界（如：对方负责的项目，只对齐不评价）
+        self.thread_id = ""        # 所属沟通线程
+        self.comm_id = ""          # 当前选中的排期沟通
+        self.memory = ""           # 线程长期记忆（Obsidian 笔记文本）
         self.notes = ""            # 手写/粘贴的补充材料
         self.docs = []             # [{source, text, added}]
         self.vault = ""            # Obsidian vault 路径
@@ -100,6 +105,10 @@ class Prep:
             return
         self.topic = raw.get("topic", "")
         self.goal = raw.get("goal", "")
+        self.role = raw.get("role", "")
+        self.boundary = raw.get("boundary", "")
+        self.thread_id = raw.get("thread_id", "")
+        self.comm_id = raw.get("comm_id", "")
         self.notes = raw.get("notes", "")
         self.docs = raw.get("docs", [])
         self.vault = raw.get("vault", "")
@@ -112,7 +121,8 @@ class Prep:
                 self.dir = default_dir(write=True)  # 首次写入时触发目录迁移
             self.dir.mkdir(parents=True, exist_ok=True)
             self._file.write_text(json.dumps({
-                "topic": self.topic, "goal": self.goal, "notes": self.notes, "docs": self.docs,
+                "topic": self.topic, "goal": self.goal, "role": self.role, "boundary": self.boundary,
+                "thread_id": self.thread_id, "comm_id": self.comm_id, "notes": self.notes, "docs": self.docs,
                 "vault": self.vault, "vault_docs": self.vault_docs,
                 "vault_indexed_at": self.vault_indexed_at,
             }, ensure_ascii=False), encoding="utf-8")
@@ -129,6 +139,23 @@ class Prep:
         self.goal = (goal or "").strip()
         self.save()
         return self.goal
+
+    def set_role(self, role):
+        self.role = (role or "").strip(); self.save(); return self.role
+
+    def set_boundary(self, boundary):
+        self.boundary = (boundary or "").strip(); self.save(); return self.boundary
+
+    def load_comm(self, comm, memory=""):
+        """从排期沟通加载准备（互不覆盖：每条 comm 独立）。"""
+        self.comm_id = comm.get("id", "")
+        self.thread_id = comm.get("thread_id", "")
+        self.topic = comm.get("title", "") or self.topic
+        self.goal = comm.get("goal", "")
+        self.role = comm.get("role", "")
+        self.boundary = comm.get("boundary", "")
+        self.memory = memory or ""
+        self.save()
 
     def set_notes(self, text):
         self.notes = (text or "").strip()
@@ -441,6 +468,15 @@ class Prep:
         blocks = []  # (文本, [来源])，按优先级排序
         if self.goal:
             blocks.append(("【本场目标（我想要的，建议方向须服务它）】\n" + self.goal, []))
+        if self.role or self.boundary:
+            st = "【我的角色/边界（决定该不该接、用什么方向）】\n"
+            if self.role: st += "角色：" + self.role + "\n"
+            if self.boundary: st += "边界：" + self.boundary + "\n"
+            st += ("据此选方向：对方负责的事+我方对齐→倾听/确认/问清，不评价不对抗；"
+                   "我的事被挑战→拿证据防守；判不准→默认倾听/确认（保守），不默认对抗。")
+            blocks.append((st, []))
+        if self.memory:
+            blocks.append(("【沟通记忆（上次到哪了/决议/未决项/对方立场，须衔接）】\n" + self.memory[:1500], ["沟通记忆"]))
         if topic and self.topic:
             blocks.append(("【会议主题/目标】\n" + self.topic, []))
         vocab = self.meeting_vocab()
