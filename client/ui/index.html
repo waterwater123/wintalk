@@ -1394,7 +1394,11 @@ async function loadComms(){
           rsp.innerHTML='<b>第'+(i+1)+'场</b>'+(c.id===d.active?' ·当前':'')+
             ' <span style="font-size:11px;color:var(--dim)">'+esc(ST[c.status]||c.status)+' · '+esc(c.scheduled_at||'未定时间')+(c.goal?' · '+esc(c.goal):'')+'</span>';
           row.appendChild(rsp);
-          const rSel=mk(rCur?'✓ 已选用':'选用',()=>sel(c,'第'+(i+1)+'场'));if(rCur)rSel.classList.add('primary');row.appendChild(rSel);
+          const holdable=c.status==='done'||(pending[0]&&c.id===pending[0].id)||rCur;
+          const rSel=mk(rCur?'✓ 已选用':'选用',holdable?()=>sel(c,'第'+(i+1)+'场'):null);
+          if(rCur)rSel.classList.add('primary');
+          if(!holdable){rSel.disabled=true;rSel.title='按顺序开：先开完前面的场';rSel.style.opacity='.45';rSel.style.cursor='default';}
+          row.appendChild(rSel);
           row.appendChild(mk('编辑',()=>edit(c)));
           {const sd=mk('删',null);let a2=false,t2=null;sd.onclick=async()=>{if(!a2){a2=true;sd.textContent='确认删?';sd.style.color='#c0392b';t2=setTimeout(()=>{a2=false;sd.textContent='删';sd.style.color='';},3000);return;}clearTimeout(t2);await post2('/comms/delete',{id:c.id});loadComms();};row.appendChild(sd);}
           box.appendChild(row);

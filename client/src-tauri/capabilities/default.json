@@ -1,12 +1,20 @@
 {
   "identifier": "default",
-  "description": "Main window: allow the built-in drag region and basic window controls.",
-  "windows": ["main"],
+  "description": "Main window (served via local proxy): allow drag region + window controls on the loopback origin.",
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",
     "core:window:allow-minimize",
     "core:window:allow-toggle-maximize",
     "core:window:allow-close"
-  ]
+  ],
+  "remote": {
+    "urls": [
+      "http://127.0.0.1:*",
+      "http://localhost:*"
+    ]
+  }
 }
