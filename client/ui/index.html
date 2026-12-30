@@ -227,6 +227,8 @@
     border-left:1px solid var(--line);padding:16px 18px;overflow:auto;display:none;z-index:40;
     box-shadow:-14px 0 36px rgba(30,40,60,.14)}
   .panel h3{margin:0 0 10px;font-size:14px;font-weight:700}
+  .panel-close{position:absolute;top:10px;right:12px;width:28px;height:28px;border:none;background:transparent;color:var(--dim);font-size:18px;cursor:pointer;border-radius:7px;line-height:1;z-index:2}
+  .panel-close:hover{background:rgba(5,150,105,.1);color:var(--accent)}
   .panel h4,.panel .prt{margin:14px 0 6px;font-size:12px;color:var(--dim);font-weight:600}
   .panel .sub{font-size:12px;color:var(--dim);line-height:1.7;margin-bottom:10px}
   .panel .sect{margin:0 0 14px}
@@ -532,8 +534,8 @@
     <div class="prt">后端连接</div>
     <div class="setrow"><div class="grow">Python 核心<div class="desc">prototype/ · python -m wintalk.cli --source capture</div></div><span class="pill" id="backendPill">127.0.0.1:8765</span></div>
     <div class="setrow"><div class="grow">数据目录<div class="desc">声纹 / 术语 / 会前准备 / 录音，全部本机</div></div><span class="pill">~/.wintalk</span></div>
+    <div class="prow" style="margin-top:8px;flex-wrap:wrap"><button class="pbtn" id="beRefresh">刷新连接</button><button class="pbtn" id="beStart">启动后端</button><button class="pbtn" id="beRestart">重启后端</button><span id="beStatus" style="font-size:12px;color:var(--dim);margin-left:6px"></span></div>
   </div>
-  <div class="row2"><button class="pbtn" id="settingsclose">关闭</button></div>
   <div class="hintbox">WinTalk 客户端原型 · 表现层包壳（Tauri）。采集仅 macOS；核心跨平台。回答语言设置 / 屏幕识别见 ROADMAP。</div>
 </div>
 
@@ -622,6 +624,7 @@ const NAV_FOR={vp:'nav-vp',pp:'nav-pp',tf:'nav-tf',setup:'nav-setup',settings:'n
 let openPanelId=null;
 function openPanel(id){
   openPanelId=id;
+  const dr=$('drawer');if(dr)dr.style.display='none';
   PANELS.forEach(x=>{const el=$(x);if(el)el.style.display=(x===id)?'block':'none';});
   const op=$(id);if(op)op.scrollTop=0;
   Object.entries(NAV_FOR).forEach(([p,n])=>{const el=$(n);if(el)el.classList.toggle('active',p===id);});
@@ -976,7 +979,13 @@ $('nav-tf').onclick=()=>{togglePanel('tf');if(openPanelId==='tf')loadTerms();};
 $('nav-setup').onclick=()=>{togglePanel('setup');if(openPanelId==='setup'){loadSetup();loadPeople();}};
 $('nav-settings').onclick=()=>{togglePanel('settings');if(openPanelId==='settings')loadSettings();};
 $('vpclose').onclick=closePanels;$('ppclose').onclick=closePanels;$('termclose').onclick=closePanels;
-$('setupclose').onclick=closePanels;$('settingsclose').onclick=closePanels;
+$('setupclose').onclick=closePanels;(()=>{const e=$('settingsclose');if(e)e.onclick=closePanels;})();
+// 面板顶部 ✕（统一关闭位置）
+PANELS.forEach(id=>{const p=$(id);if(p&&!p.querySelector('.panel-close')){const b=document.createElement('button');b.className='panel-close';b.textContent='✕';b.title='关闭（Esc）';b.onclick=closePanels;p.insertBefore(b,p.firstChild);}});
+// 后端控制（经客户端代理 /__client/backend；web 直连时不可用）
+$('beRefresh').onclick=()=>location.reload();
+$('beStart').onclick=async()=>{$('beStatus').textContent='启动中…';try{const r=await (await fetch('/__client/backend?action=start')).json();$('beStatus').textContent=r.msg||r.error||'';setTimeout(()=>location.reload(),3000);}catch(e){$('beStatus').textContent='仅客户端可用';}};
+$('beRestart').onclick=async()=>{$('beStatus').textContent='重启中…（约5秒后自动重连）';try{const r=await (await fetch('/__client/backend?action=restart')).json();$('beStatus').textContent=r.msg||r.error||'';setTimeout(()=>location.reload(),5000);}catch(e){$('beStatus').textContent='仅客户端可用';}};
 $('rgcancel').onclick=closePanels;$('vnscancel').onclick=closePanels;
 $('drawerclose').onclick=()=>$('drawer').style.display='none';
 
@@ -1395,6 +1404,7 @@ function renderSummary(s){
   return `${ul(s.minutes)}<h4>待办</h4>${ul(s.todos)}<h4>待核实</h4>${ul(s.pending)}`;
 }
 async function openDrawer(stats,summary,recording){
+  closePanels();
   const drawer=$('drawer');drawer.style.display='block';
   let h='<h3>会话结束</h3>';
   if(recording)h+=`<h4>录音（只保留最近一次）</h4><div style="font-size:12px;color:var(--dim);word-break:break-all">`+esc(recording)+'</div>';
